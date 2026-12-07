@@ -10,8 +10,6 @@ services:
             string $appTimezone: '%env(APP_TIMEZONE)%'
             string $allowedEmailDomain: '%env(ALLOWED_EMAIL_DOMAIN)%'
             bool $allowlistEnabled: '%env(bool:ALLOWLIST_ENABLED)%'
-            # Feed of the first class, used by the demo data and when the classes were introduced.
-            string $defaultPlanningIcsUrl: '%env(PLANNING_ICS_URL)%'
             string $kernelEnvironment: '%kernel.environment%'
             string $mailerFrom: '%env(MAILER_FROM)%'
 

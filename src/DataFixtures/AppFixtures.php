@@ -14,6 +14,7 @@ use App\Entity\User;
 use App\Planning\PlanningSynchronizer;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Demo data for local development only (./dev reset). Fictitious students.
@@ -28,6 +29,8 @@ final class AppFixtures extends Fixture
 {
     public function __construct(
         private readonly PlanningSynchronizer $synchronizer,
+        // Set here, not as a global binding: the demo data does not exist in production.
+        #[Autowire(env: 'PLANNING_ICS_URL')]
         private readonly string $defaultPlanningIcsUrl,
     ) {
     }
