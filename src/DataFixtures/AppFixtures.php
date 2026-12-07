@@ -4,6 +4,7 @@ namespace App\DataFixtures;
 
 use App\Command\SeedSubjectsCommand;
 use App\Entity\AllowedEmail;
+use App\Entity\SchoolClass;
 use App\Entity\Notion;
 use App\Entity\SessionReport;
 use App\Entity\Subject;
@@ -16,19 +17,35 @@ use Doctrine\Persistence\ObjectManager;
 
 /**
  * Demo data for local development only (./dev reset). Fictitious students.
- * Sign in as lea.martin@isen-ouest.yncrea.fr (admin): the code arrives in Mailpit.
+ * Two classes this year (FISA3C, FISA3A) and an archived one from last year.
+ * Sign in as (the code arrives in Mailpit):
+ *   lea.martin@...      school admin, student of FISA3C
+ *   nina.prigent@...    admin of FISA3C
+ *   prof.durand@...     admin of FISA3C and FISA3A, in no class (staff)
+ *   camille.robert@...  admin of FISA3A
  */
 final class AppFixtures extends Fixture
 {
-    public function __construct(private readonly PlanningSynchronizer $synchronizer)
-    {
+    public function __construct(
+        private readonly PlanningSynchronizer $synchronizer,
+        private readonly string $defaultPlanningIcsUrl,
+    ) {
     }
 
     public function load(ObjectManager $manager): void
     {
+        $year = SchoolClass::schoolYearOf(new \DateTimeImmutable());
+        $firstYear = (int) explode('-', $year)[0];
+        $fisa3c = (new SchoolClass('FISA3C', $year))->setPlanningIcsUrl($this->defaultPlanningIcsUrl);
+        $fisa3a = (new SchoolClass('FISA3A', $year))->setPlanningIcsUrl($this->defaultPlanningIcsUrl);
+        $lastYear = (new SchoolClass('FISA3C', sprintf('%d-%d', $firstYear - 1, $firstYear)))->setIsArchived(true);
+        foreach ([$fisa3c, $fisa3a, $lastYear] as $schoolClass) {
+            $manager->persist($schoolClass);
+        }
+
         $subjects = [];
         foreach (SeedSubjectsCommand::DEFAULT_SUBJECTS as $name) {
-            $manager->persist($subjects[$name] = new Subject($name));
+            $manager->persist($subjects[$name] = new Subject($name, $fisa3c));
         }
 
         $people = [
@@ -44,13 +61,14 @@ final class AppFixtures extends Fixture
         $users = [];
         foreach ($people as [$local, $admin, $teaches, $seats]) {
             $email = $local.'@isen-ouest.yncrea.fr';
-            $manager->persist(new AllowedEmail($email));
-            $user = (new User($email))->setIsAdmin($admin)->setOnboarded(true)->setSeatsPerSlot($seats);
+            $manager->persist(new AllowedEmail($email, $fisa3c));
+            $user = (new User($email))->setIsAdmin($admin)->setOnboarded(true)->setSeatsPerSlot($seats)->moveToClass($fisa3c);
             foreach ($teaches as $name) {
                 $user->addTutorSubject($subjects[$name]);
             }
             $manager->persist($users[$local] = $user);
         }
+        $users['nina.prigent']->addAdministeredClass($fisa3c);
         $manager->flush();
 
         // Tutoring slots on the "Réunion" times of the sample timetable, plus a free evening.
@@ -69,7 +87,7 @@ final class AppFixtures extends Fixture
                     $fallback = $fallback->modify('+1 day');
                 } while ((int) $fallback->format('N') > 5);
             }
-            $slot = (new TutoringSlot($start->setTimezone($utc), $start->modify('+1 hour')->setTimezone($utc), 'Moho 1.2', $users['lea.martin']))
+            $slot = (new TutoringSlot($fisa3c, $start->setTimezone($utc), $start->modify('+1 hour')->setTimezone($utc), 'Moho 1.2', $users['lea.martin']))
                 ->setFromEvent('2026-11-26 17:00' !== $time);
             $manager->persist($slots[] = $slot);
         }
@@ -113,7 +131,7 @@ final class AppFixtures extends Fixture
         $monday = new \DateTimeImmutable('monday this week 12:30', $paris);
         foreach (range(6, 1) as $weeksAgo) {
             $start = $monday->modify(sprintf('-%d weeks +2 days', $weeksAgo))->setTimezone($utc);
-            $slot = new TutoringSlot($start, $start->modify('+1 hour'), 'Moho 1.2', $users['lea.martin']);
+            $slot = new TutoringSlot($fisa3c, $start, $start->modify('+1 hour'), 'Moho 1.2', $users['lea.martin']);
             $manager->persist($slot);
             foreach ($history as $k => [$subject, $tutor, $tutees]) {
                 if (($k + $weeksAgo) % 2 !== 0) {
@@ -164,7 +182,66 @@ final class AppFixtures extends Fixture
         }
         $manager->flush();
 
-        // Import the sample timetable (tests/Fixtures/planning_sample.ics by default).
-        $this->synchronizer->sync();
+        $this->loadSecondClass($manager, $fisa3a, $monday, $utc);
+
+        // Import the sample timetable (tests/Fixtures/planning_sample.ics by default) in both classes.
+        $this->synchronizer->syncAll();
+    }
+
+    /**
+     * FISA3A: its own subjects, notions, tutors and sessions. Nothing is shared with FISA3C.
+     * Its staff admin also manages FISA3C.
+     */
+    private function loadSecondClass(ObjectManager $manager, SchoolClass $fisa3a, \DateTimeImmutable $monday, \DateTimeZone $utc): void
+    {
+        $c = new Subject('Langage C', $fisa3a);
+        $maths = new Subject('Mathématiques', $fisa3a);
+        $manager->persist($c);
+        $manager->persist($maths);
+        $notions = [];
+        foreach (['Pointeurs', 'Récursivité', 'Tableaux', 'Structures'] as $k => $name) {
+            $manager->persist($notions[$k] = new Notion($c, $name));
+        }
+
+        $users = [];
+        foreach (['camille.robert' => [$c], 'lucas.henry' => [$c, $maths], 'emma.leroy' => [], 'jules.marchand' => []] as $local => $teaches) {
+            $email = $local.'@isen-ouest.yncrea.fr';
+            $manager->persist(new AllowedEmail($email, $fisa3a));
+            $user = (new User($email))->setOnboarded(true)->moveToClass($fisa3a);
+            foreach ($teaches as $subject) {
+                $user->addTutorSubject($subject);
+            }
+            $manager->persist($users[$local] = $user);
+        }
+        $users['camille.robert']->addAdministeredClass($fisa3a);
+        $staff = (new User('prof.durand@isen-ouest.yncrea.fr'))->setOnboarded(true);
+        $staff->addAdministeredClass($fisa3a);
+        foreach ($manager->getRepository(SchoolClass::class)->findBy(['name' => 'FISA3C', 'isArchived' => false]) as $fisa3c) {
+            $staff->addAdministeredClass($fisa3c);
+        }
+        $manager->persist($staff);
+        $manager->flush();
+
+        // Two past weeks with a session, and an upcoming slot (Thursdays at 12:30).
+        foreach ([2, 1] as $weeksAgo) {
+            $start = $monday->modify(sprintf('-%d weeks +3 days', $weeksAgo))->setTimezone($utc);
+            $slot = new TutoringSlot($fisa3a, $start, $start->modify('+1 hour'), 'Moho 2.1', $staff);
+            $manager->persist($slot);
+            foreach (['emma.leroy', 'jules.marchand'] as $k => $tutee) {
+                $done = new TutoringRequest($slot, $c, $users[$tutee], $users['lucas.henry'], '', [$notions[($weeksAgo + $k) % 4]]);
+                $done->accept(new \DateTimeImmutable(), null);
+                $done->complete();
+                $manager->persist($done);
+                if (1 === $weeksAgo && 1 === $k) {
+                    continue; // one report still to fill
+                }
+                $report = new SessionReport($done, new \DateTimeImmutable());
+                $report->fill(false, 60, [$notions[($weeksAgo + $k) % 4], $notions[($weeksAgo + $k + 1) % 4]], null, 'Exercices du TD refaits ensemble.');
+                $manager->persist($report);
+            }
+        }
+        $next = $monday->modify('+1 week +3 days')->setTimezone($utc);
+        $manager->persist(new TutoringSlot($fisa3a, $next, $next->modify('+1 hour'), 'Moho 2.1', $staff));
+        $manager->flush();
     }
 }
