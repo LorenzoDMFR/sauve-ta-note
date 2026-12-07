@@ -1,0 +1,19 @@
+# see https://symfony.com/doc/current/reference/configuration/framework.html
+framework:
+    secret: '%env(APP_SECRET)%'
+    default_locale: fr
+    session: true
+
+    # alwaysdata (and most hosts) terminate HTTPS in a proxy in front of PHP.
+    # TRUSTED_PROXIES=REMOTE_ADDR in production makes Symfony see the real https scheme.
+    trusted_proxies: '%env(TRUSTED_PROXIES)%'
+    # Only these two: trusting X-Forwarded-Host would let anyone change the links in emails.
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-proto']
+    # In production: ^COMPTE\.alwaysdata\.net$ (requests with another Host header are refused)
+    trusted_hosts: '%env(TRUSTED_HOSTS)%'
+
+when@test:
+    framework:
+        test: true
+        session:
+            storage_factory_id: session.storage.factory.mock_file
