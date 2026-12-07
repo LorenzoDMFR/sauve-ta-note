@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Small helper so you never have to type long docker commands.
+# Everything runs in containers: nothing is installed on this computer.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+run() { docker compose run --rm --no-deps php "$@"; }
+run_db() { docker compose run --rm php "$@"; }
+
+case "${1:-help}" in
+  start)     docker volume create binome-composer-cache >/dev/null
+             docker compose up -d
+             echo "Site  : http://127.0.0.1:8000"
+             echo "Mails : http://127.0.0.1:8025" ;;
+  stop)      docker compose stop ;;
+  console)   shift; run_db php bin/console "$@" ;;
+  composer)  shift; run composer "$@" ;;
+  test)      shift; run_db sh -c 'php bin/console doctrine:database:create --env=test --if-not-exists -q \
+               && php bin/console doctrine:migrations:migrate --env=test -n -q \
+               && php bin/phpunit "$@"' -- "$@" ;;
+  reset)     run_db sh -c 'php bin/console doctrine:database:drop --force --if-exists -q \
+               && php bin/console doctrine:database:create -q \
+               && php bin/console doctrine:migrations:migrate -n -q \
+               && php bin/console doctrine:fixtures:load -n -q'
+             echo "Base de démo rechargée." ;;
+  sync)      run_db php bin/console app:planning:sync ;;
+  shell)     run_db bash ;;
+  clean)     docker compose down -v --remove-orphans
+             echo "Conteneurs et base locale supprimés." ;;
+  *)         cat <<'HELP'
+Usage : ./dev <commande>
+  start      lance le site (http://127.0.0.1:8000) et Mailpit (http://127.0.0.1:8025)
+  stop       arrête tout
+  reset      recrée la base locale avec les données de démo
+  sync       relit le planning ICS
+  test       lance les tests
+  console …  commande Symfony (ex. ./dev console debug:router)
+  composer … commande Composer
+  shell      ouvre un terminal dans le conteneur PHP
+  clean      supprime conteneurs et base locale
+HELP
+  ;;
+esac

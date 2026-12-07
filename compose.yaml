@@ -1,0 +1,49 @@
+# Local development only (never used in production).
+# Every port is bound to 127.0.0.1: nothing is reachable from the network.
+name: binome
+
+services:
+  php:
+    build: docker/php
+    image: binome-php:dev
+    volumes:
+      - .:/app
+      - composer-cache:/root/.cache/composer
+    ports:
+      - "127.0.0.1:8000:8000"
+    command: php -S 0.0.0.0:8000 -t public
+    environment:
+      DATABASE_URL: "postgresql://app:app@database:5432/app?serverVersion=17&charset=utf8"
+      MAILER_DSN: "smtp://mailer:1025"
+      DEFAULT_URI: "http://127.0.0.1:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+      mailer:
+        condition: service_started
+
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Catches every email sent in dev: open http://127.0.0.1:8025
+  mailer:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  db-data:
+  composer-cache:
+    external: true
+    name: binome-composer-cache
