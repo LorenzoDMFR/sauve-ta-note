@@ -1,0 +1,83 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block page_title %}Tableau de bord{% endblock %}
+{% import 'admin/_ui.html.twig' as ui %}
+{% block main %}
+<div class="st-page">
+  <div class="st-card__head">
+    <h2 class="st-section-title" style="margin: 0">Les 30 derniers jours</h2>
+    <span class="d-flex flex-wrap gap-2">
+      <a class="st-btn st-btn--primary" href="{{ path('admin_follow_up_index') }}"><i class="fa fa-clipboard-check"></i> Suivi du tutorat</a>
+      <a class="st-btn" href="{{ ea_url().setRoute('admin_stats_index') }}"><i class="fa fa-chart-column"></i> Statistiques</a>
+    </span>
+  </div>
+  <div class="st-tiles">
+    {{ ui.tile('Heures données', month.tutorMinutes|duration, month.sessions ~ ' séance' ~ (month.sessions > 1 ? 's') ~ ' passée' ~ (month.sessions > 1 ? 's'), trends.minutes, 'clock', 'good', path('admin_follow_up_index', {period: '30d'})) }}
+    {{ ui.tile('Élèves aidés', month.tutees, 'par ' ~ month.tutors ~ ' tuteur' ~ (month.tutors > 1 ? 's'), trends.tutees, 'user-graduate', null, path('admin_follow_up_index', {period: '30d', view: 'tutees'})) }}
+    {{ ui.tile('Fiches remplies', month.fillRate is null ? '—' : month.fillRate ~ ' %', month.missing ~ ' manquante' ~ (month.missing > 1 ? 's'), trends.fillRate, 'clipboard-check', month.missing > 0 ? 'warn' : 'good', path('admin_follow_up_index', {period: '30d', view: 'sessions', state: 'missing'})) }}
+    {{ ui.tile('Demandes en attente', monthRequests.pending, monthRequests.requests ~ ' demande' ~ (monthRequests.requests > 1 ? 's') ~ ' en 30 jours', null, 'hourglass-half', monthRequests.pending > 0 ? 'coral' : 'neutral') }}
+    {{ ui.tile('Comptes', userCount, tutorCount ~ ' tuteur' ~ (tutorCount > 1 ? 's') ~ ' · ' ~ allowedCount ~ ' adresses autorisées', null, 'users', 'neutral') }}
+  </div>
+  {% if trends.sessions %}<p class="st-note" style="margin-top: -8px">▲ ▼ : évolution par rapport aux 30 jours d’avant.</p>{% endif %}
+
+  {% include 'admin/_alerts.html.twig' with {alerts: alerts, query: {period: '30d'}} %}
+</div>
+
+  <div class="card mb-4 mt-4">
+    <div class="card-body">
+      <h2 class="h5">Planning de la classe</h2>
+      {% if sync.lastSuccessAt %}
+        <p class="mb-1 {{ sync.healthy ? 'text-success' : 'text-warning' }}">
+          Dernière lecture réussie : {{ sync.lastSuccessAt|date('d/m/Y à H:i') }} · {{ sync.eventCount }} événements
+        </p>
+      {% else %}
+        <p class="mb-1 text-warning">Le planning n’a encore jamais été lu.</p>
+      {% endif %}
+      {% if sync.failedAttempts > 0 %}
+        <p class="mb-1 text-danger">{{ sync.failedAttempts }} échec(s) de suite. Dernière erreur : {{ sync.lastError }}</p>
+      {% endif %}
+      <form method="post" action="{{ path('app_admin_sync') }}" class="mt-2">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('sync_now') }}">
+        <button class="btn btn-secondary btn-sm" type="submit">Relire maintenant</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">Créneaux de tutorat à venir</h2>
+        <a class="btn btn-primary btn-sm" href="{{ path('app_planning', {admin: 1}) }}">Créer un créneau dans le planning</a>
+      </div>
+      <table class="table">
+        <thead><tr><th>Quand</th><th>Salle</th><th>Séances</th><th>En attente</th><th></th></tr></thead>
+        <tbody>
+        {% for row in upcoming %}
+          {% set s = row.slot %}
+          <tr class="{{ s.hasOpenConflict ? 'table-warning' }}">
+            <td>{{ s.startAt|format_datetime(pattern: 'EEE d MMM', locale: 'fr') }} · {{ s.startAt|date('H:i') }}–{{ s.endAt|date('H:i') }}
+              {% if s.hasConflict %}<br><small class="text-warning">Conflit : {{ s.conflictNote }}{{ s.conflictAcknowledged ? ' (gardé)' }}</small>{% endif %}</td>
+            <td>{{ s.room ?? '—' }}</td>
+            <td>{{ row.accepted }}</td>
+            <td>{{ row.pending }}</td>
+            <td class="text-end">
+              <a class="btn btn-sm btn-link" href="{{ path('app_slot', {id: s.id}) }}">Ouvrir</a>
+              {% if s.hasOpenConflict %}
+                <form method="post" action="{{ path('app_slot_keep', {id: s.id}) }}" class="d-inline">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token('slot_admin') }}"><input type="hidden" name="back" value="admin">
+                  <button class="btn btn-sm btn-secondary" type="submit">Garder</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{{ path('app_slot_cancel', {id: s.id}) }}" class="d-inline" onsubmit="return confirm('Supprimer ce créneau ? Les personnes inscrites seront prévenues.')">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('slot_admin') }}"><input type="hidden" name="back" value="admin">
+                <button class="btn btn-sm btn-danger" type="submit">Supprimer</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-muted">Aucun créneau à venir.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
