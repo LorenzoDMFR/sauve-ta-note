@@ -7,8 +7,10 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
+/** A subject of one class (each class has its own subjects, hence its own notion lists). */
 #[ORM\Entity(repositoryClass: SubjectRepository::class)]
-#[UniqueEntity('name', message: 'Cette matière existe déjà.')]
+#[ORM\UniqueConstraint(name: 'uniq_subject_class_name', columns: ['school_class_id', 'name'])]
+#[UniqueEntity(fields: ['schoolClass', 'name'], message: 'Cette matière existe déjà dans cette classe.')]
 class Subject
 {
     #[ORM\Id]
@@ -16,7 +18,12 @@ class Subject
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(length: 80, unique: true)]
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    #[Assert\NotNull(message: 'Choisis la classe.')]
+    private ?SchoolClass $schoolClass = null;
+
+    #[ORM\Column(length: 80)]
     #[Assert\NotBlank]
     #[Assert\Length(max: 80)]
     private string $name = '';
@@ -25,9 +32,22 @@ class Subject
     #[ORM\Column]
     private bool $isActive = true;
 
-    public function __construct(string $name = '')
+    public function __construct(string $name = '', ?SchoolClass $schoolClass = null)
     {
         $this->name = trim($name);
+        $this->schoolClass = $schoolClass;
+    }
+
+    public function getSchoolClass(): ?SchoolClass
+    {
+        return $this->schoolClass;
+    }
+
+    public function setSchoolClass(?SchoolClass $schoolClass): static
+    {
+        $this->schoolClass = $schoolClass;
+
+        return $this;
     }
 
     public function getId(): ?int

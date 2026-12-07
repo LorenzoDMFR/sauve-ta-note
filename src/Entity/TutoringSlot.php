@@ -7,13 +7,14 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * A time range reserved for tutoring, created by an admin.
+ * A time range reserved for tutoring in one class, created by an admin.
  * It is independent from the imported timetable: renaming or removing
  * the event it was created from changes nothing.
- * Two active slots cannot overlap (PostgreSQL EXCLUDE constraint, see migrations).
+ * Two active slots of the same class cannot overlap (PostgreSQL EXCLUDE constraint, see migrations).
  */
 #[ORM\Entity(repositoryClass: TutoringSlotRepository::class)]
 #[ORM\Index(columns: ['start_at'])]
+#[ORM\Index(columns: ['school_class_id', 'start_at'])]
 class TutoringSlot
 {
     public const MIN_MINUTES = 30;
@@ -24,6 +25,10 @@ class TutoringSlot
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    private SchoolClass $schoolClass;
 
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $startAt;
@@ -60,8 +65,9 @@ class TutoringSlot
     #[ORM\Column]
     private bool $conflictAcknowledged = false;
 
-    public function __construct(\DateTimeImmutable $startAt, \DateTimeImmutable $endAt, ?string $room = null, ?User $createdBy = null)
+    public function __construct(SchoolClass $schoolClass, \DateTimeImmutable $startAt, \DateTimeImmutable $endAt, ?string $room = null, ?User $createdBy = null)
     {
+        $this->schoolClass = $schoolClass;
         $this->startAt = $startAt;
         $this->endAt = $endAt;
         $this->setRoom($room);
@@ -72,6 +78,11 @@ class TutoringSlot
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getSchoolClass(): SchoolClass
+    {
+        return $this->schoolClass;
     }
 
     public function getStartAt(): \DateTimeImmutable

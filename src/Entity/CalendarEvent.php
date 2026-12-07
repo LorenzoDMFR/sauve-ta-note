@@ -7,18 +7,22 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * One event of the class timetable, imported from the ICS feed.
- * The whole table is replaced at each sync: the feed has no stable ids.
+ * One event of a class timetable, imported from the class ICS feed.
+ * The events of a class are all replaced at each sync: the feed has no stable ids.
  * Display only: tutoring slots never point to an event.
  */
 #[ORM\Entity(repositoryClass: CalendarEventRepository::class)]
-#[ORM\Index(columns: ['start_at'])]
+#[ORM\Index(columns: ['school_class_id', 'start_at'])]
 class CalendarEvent
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    private SchoolClass $schoolClass;
 
     #[ORM\Column(type: Types::DATETIMETZ_IMMUTABLE)]
     private \DateTimeImmutable $startAt;
@@ -42,8 +46,9 @@ class CalendarEvent
     #[ORM\Column(length: 255)]
     private string $teachers = '';
 
-    public function __construct(\DateTimeImmutable $startAt, \DateTimeImmutable $endAt)
+    public function __construct(SchoolClass $schoolClass, \DateTimeImmutable $startAt, \DateTimeImmutable $endAt)
     {
+        $this->schoolClass = $schoolClass;
         $this->startAt = $startAt;
         $this->endAt = $endAt;
     }
@@ -51,6 +56,11 @@ class CalendarEvent
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getSchoolClass(): SchoolClass
+    {
+        return $this->schoolClass;
     }
 
     public function getStartAt(): \DateTimeImmutable

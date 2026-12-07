@@ -12,8 +12,11 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * A student of the class. A tutor is simply a user with tutor subjects.
+ * A student, member of one class. A tutor is simply a user with tutor subjects.
  * There is no password: people sign in with a code sent by email.
+ *
+ * Roles: a school admin ($isAdmin) manages every class; a class admin manages
+ * only the classes in $administeredClasses.
  */
 #[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'app_user')]
@@ -39,8 +42,21 @@ class User implements UserInterface, EquatableInterface
     #[Assert\Length(max: 80)]
     private string $lastName = '';
 
+    /** School admin: creates classes, names their admins, sees everything. */
     #[ORM\Column]
     private bool $isAdmin = false;
+
+    /** The class of the student (null for staff who only administer classes). */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?SchoolClass $schoolClass = null;
+
+    /** @var Collection<int, SchoolClass> classes this user administers */
+    #[ORM\ManyToMany(targetEntity: SchoolClass::class, inversedBy: 'admins')]
+    #[ORM\JoinTable(name: 'class_admin')]
+    #[ORM\JoinColumn(onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(onDelete: 'CASCADE')]
+    private Collection $administeredClasses;
 
     /** False when an admin suspends the account. */
     #[ORM\Column]
@@ -92,6 +108,7 @@ class User implements UserInterface, EquatableInterface
         $this->createdAt = new \DateTimeImmutable();
         $this->tutorSubjects = new ArrayCollection();
         $this->unavailableSlots = new ArrayCollection();
+        $this->administeredClasses = new ArrayCollection();
         [$this->firstName, $this->lastName] = self::guessNamesFromEmail($this->email);
     }
 
@@ -120,9 +137,14 @@ class User implements UserInterface, EquatableInterface
         return $this->email;
     }
 
+    /** ROLE_ADMIN = school admin, ROLE_CLASS_ADMIN = can open the admin area (for its classes). */
     public function getRoles(): array
     {
-        return $this->isAdmin ? ['ROLE_USER', 'ROLE_ADMIN'] : ['ROLE_USER'];
+        return match (true) {
+            $this->isAdmin => ['ROLE_USER', 'ROLE_CLASS_ADMIN', 'ROLE_ADMIN'],
+            !$this->administeredClasses->isEmpty() => ['ROLE_USER', 'ROLE_CLASS_ADMIN'],
+            default => ['ROLE_USER'],
+        };
     }
 
     public function eraseCredentials(): void
@@ -176,9 +198,80 @@ class User implements UserInterface, EquatableInterface
         return mb_strtoupper(mb_substr($this->firstName, 0, 1).mb_substr($this->lastName, 0, 1));
     }
 
+    /** School admin. */
     public function isAdmin(): bool
     {
         return $this->isAdmin;
+    }
+
+    public function getSchoolClass(): ?SchoolClass
+    {
+        return $this->schoolClass;
+    }
+
+    /**
+     * Puts the student in a class. Tutor subjects belong to a class:
+     * the ones of another class are removed.
+     */
+    public function moveToClass(?SchoolClass $schoolClass): static
+    {
+        $this->schoolClass = $schoolClass;
+        foreach ($this->tutorSubjects->toArray() as $subject) {
+            if ($subject->getSchoolClass() !== $schoolClass) {
+                $this->tutorSubjects->removeElement($subject);
+            }
+        }
+
+        return $this;
+    }
+
+    /** Setter used by the admin form: same as moveToClass(). */
+    public function setSchoolClass(?SchoolClass $schoolClass): static
+    {
+        return $this->moveToClass($schoolClass);
+    }
+
+    /** @return Collection<int, SchoolClass> */
+    public function getAdministeredClasses(): Collection
+    {
+        return $this->administeredClasses;
+    }
+
+    public function addAdministeredClass(SchoolClass $schoolClass): static
+    {
+        if (!$this->administeredClasses->contains($schoolClass)) {
+            $this->administeredClasses->add($schoolClass);
+            $schoolClass->addAdmin($this);
+        }
+
+        return $this;
+    }
+
+    public function removeAdministeredClass(SchoolClass $schoolClass): static
+    {
+        if ($this->administeredClasses->removeElement($schoolClass)) {
+            $schoolClass->removeAdmin($this);
+        }
+
+        return $this;
+    }
+
+    /** Can open the admin area: school admin, or admin of at least one class. */
+    public function isClassAdmin(): bool
+    {
+        return $this->isAdmin || !$this->administeredClasses->isEmpty();
+    }
+
+    /** Can manage this class (slots, class list, subjects, follow-up). */
+    public function isAdminOf(?SchoolClass $schoolClass): bool
+    {
+        return null !== $schoolClass && ($this->isAdmin || $this->administeredClasses->contains($schoolClass));
+    }
+
+    /** Can look at this class: its members and its admins. */
+    public function canSee(?SchoolClass $schoolClass): bool
+    {
+        return null !== $schoolClass && ($this->schoolClass === $schoolClass || $this->isAdminOf($schoolClass));
     }
 
     public function setIsAdmin(bool $isAdmin): static
@@ -306,8 +399,12 @@ class User implements UserInterface, EquatableInterface
         return $this->tutorSubjects->contains($subject);
     }
 
+    /** Only subjects of the student's own class can be taught: others are ignored. */
     public function addTutorSubject(Subject $subject): static
     {
+        if ($subject->getSchoolClass() !== $this->schoolClass) {
+            return $this;
+        }
         if (!$this->tutorSubjects->contains($subject)) {
             $this->tutorSubjects->add($subject);
         }

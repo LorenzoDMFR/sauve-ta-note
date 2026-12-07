@@ -7,7 +7,10 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/** The class list: only these addresses can create an account. */
+/**
+ * The class lists: only these addresses can create an account, and the
+ * address decides the class of the student. An address is in one class only.
+ */
 #[ORM\Entity(repositoryClass: AllowedEmailRepository::class)]
 #[UniqueEntity('email', message: 'Cette adresse est déjà dans la liste.')]
 class AllowedEmail
@@ -22,13 +25,31 @@ class AllowedEmail
     #[Assert\Email]
     private string $email = '';
 
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
+    #[Assert\NotNull(message: 'Choisis la classe.')]
+    private ?SchoolClass $schoolClass = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
-    public function __construct(string $email = '')
+    public function __construct(string $email = '', ?SchoolClass $schoolClass = null)
     {
         $this->setEmail($email);
+        $this->schoolClass = $schoolClass;
         $this->createdAt = new \DateTimeImmutable();
+    }
+
+    public function getSchoolClass(): ?SchoolClass
+    {
+        return $this->schoolClass;
+    }
+
+    public function setSchoolClass(?SchoolClass $schoolClass): static
+    {
+        $this->schoolClass = $schoolClass;
+
+        return $this;
     }
 
     public function getId(): ?int
