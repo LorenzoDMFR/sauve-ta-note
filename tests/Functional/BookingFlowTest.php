@@ -3,6 +3,7 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Notion;
+use App\Entity\SchoolClass;
 use App\Entity\Subject;
 use App\Entity\TutoringRequest;
 use App\Entity\TutoringSlot;
@@ -20,6 +21,7 @@ final class BookingFlowTest extends WebTestCase
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
+    private SchoolClass $schoolClass;
 
     protected function setUp(): void
     {
@@ -27,18 +29,19 @@ final class BookingFlowTest extends WebTestCase
         $this->client->disableReboot();
         self::mockTime('2026-11-24 10:00:00 UTC');
         $this->em = self::getContainer()->get(EntityManagerInterface::class);
+        $this->em->persist($this->schoolClass = new SchoolClass('FISA3C', '2026-2027'));
     }
 
     public function testTheTuteePicksNotionsAndTheReportStartsFromThem(): void
     {
-        $this->em->persist($c = new Subject('Langage C'));
+        $this->em->persist($c = new Subject('Langage C', $this->schoolClass));
         $lea = $this->makeUser('lea.martin', teaches: [$c]);
         $tom = $this->makeUser('tom.bernard');
         $this->em->persist($pointers = new Notion($c, 'Pointeurs'));
         $this->em->persist($lists = new Notion($c, 'Listes chaînées'));
         $this->em->persist(new Notion($c, 'Fichiers'));
         $start = new \DateTimeImmutable('2026-11-25 16:00 UTC');
-        $this->em->persist($slot = new TutoringSlot($start, $start->modify('+1 hour'), 'Moho 1.2'));
+        $this->em->persist($slot = new TutoringSlot($this->schoolClass, $start, $start->modify('+1 hour'), 'Moho 1.2'));
         $this->em->flush();
 
         $this->client->loginUser($tom);
@@ -80,11 +83,11 @@ final class BookingFlowTest extends WebTestCase
 
     public function testWithoutAListTheMessageIsRequired(): void
     {
-        $this->em->persist($fhs = new Subject('FHS'));
+        $this->em->persist($fhs = new Subject('FHS', $this->schoolClass));
         $this->makeUser('nina.prigent', teaches: [$fhs]);
         $tom = $this->makeUser('tom.bernard');
         $start = new \DateTimeImmutable('2026-11-25 16:00 UTC');
-        $this->em->persist($slot = new TutoringSlot($start, $start->modify('+1 hour'), 'Moho 1.2'));
+        $this->em->persist($slot = new TutoringSlot($this->schoolClass, $start, $start->modify('+1 hour'), 'Moho 1.2'));
         $this->em->flush();
 
         $this->client->loginUser($tom);
@@ -95,7 +98,7 @@ final class BookingFlowTest extends WebTestCase
 
     private function makeUser(string $local, bool $admin = false, array $teaches = []): User
     {
-        $user = (new User($local.'@isen-ouest.yncrea.fr'))->setIsAdmin($admin)->setOnboarded(true);
+        $user = (new User($local.'@isen-ouest.yncrea.fr'))->setIsAdmin($admin)->setOnboarded(true)->moveToClass($this->managedClass());
         foreach ($teaches as $subject) {
             $user->addTutorSubject($subject);
         }
@@ -103,5 +106,15 @@ final class BookingFlowTest extends WebTestCase
         $this->em->flush();
 
         return $user;
+    }
+
+    /** Doctrine is reset after each request: work on a managed copy of the class. */
+    private function managedClass(): SchoolClass
+    {
+        if (null === $this->schoolClass->getId()) {
+            return $this->schoolClass;
+        }
+
+        return $this->em->find(SchoolClass::class, $this->schoolClass->getId()) ?? $this->schoolClass;
     }
 }

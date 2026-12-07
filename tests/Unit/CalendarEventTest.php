@@ -3,13 +3,14 @@
 namespace App\Tests\Unit;
 
 use App\Entity\CalendarEvent;
+use App\Entity\SchoolClass;
 use PHPUnit\Framework\TestCase;
 
 final class CalendarEventTest extends TestCase
 {
     private function label(string $kind, string $subject, string $detail): string
     {
-        $event = new CalendarEvent(new \DateTimeImmutable(), new \DateTimeImmutable('+1 hour'));
+        $event = new CalendarEvent(new SchoolClass('FISA3C', '2026-2027'), new \DateTimeImmutable(), new \DateTimeImmutable('+1 hour'));
 
         return $event->fill($kind, $subject, $detail, '', '')->getLabel();
     }

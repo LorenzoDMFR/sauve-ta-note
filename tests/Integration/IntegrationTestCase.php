@@ -3,6 +3,7 @@
 namespace App\Tests\Integration;
 
 use App\Entity\AllowedEmail;
+use App\Entity\SchoolClass;
 use App\Entity\Subject;
 use App\Entity\TutoringSlot;
 use App\Entity\User;
@@ -23,6 +24,8 @@ abstract class IntegrationTestCase extends KernelTestCase
 
     protected EntityManagerInterface $em;
 
+    private ?SchoolClass $defaultClass = null;
+
     protected function setUp(): void
     {
         self::bootKernel();
@@ -36,11 +39,38 @@ abstract class IntegrationTestCase extends KernelTestCase
         return self::getContainer()->get($id);
     }
 
-    protected function user(string $local, bool $admin = false, int $seats = 1, array $teaches = []): User
+    /** The class most tests happen in ("FISA3C 2026-2027"), created on first use. */
+    protected function defaultClass(): SchoolClass
+    {
+        return $this->defaultClass ??= $this->schoolClass('FISA3C');
+    }
+
+    protected function schoolClass(string $name, bool $archived = false): SchoolClass
+    {
+        $schoolClass = (new SchoolClass($name, '2026-2027'))->setIsArchived($archived)
+            ->setPlanningIcsUrl('file://'.dirname(__DIR__).'/Fixtures/planning_sample.ics');
+        $this->em->persist($schoolClass);
+        $this->em->flush();
+
+        return $schoolClass;
+    }
+
+    /**
+     * A student of a class (the default class unless told otherwise).
+     * $admin = school admin; $adminOf = classes this person administers.
+     *
+     * @param list<\App\Entity\Subject>     $teaches
+     * @param list<SchoolClass>              $adminOf
+     */
+    protected function user(string $local, bool $admin = false, int $seats = 1, array $teaches = [], ?SchoolClass $class = null, array $adminOf = []): User
     {
         $email = $local.'@isen-ouest.yncrea.fr';
-        $this->em->persist(new AllowedEmail($email));
-        $user = (new User($email))->setIsAdmin($admin)->setOnboarded(true)->setSeatsPerSlot($seats);
+        $class ??= $this->defaultClass();
+        $this->em->persist(new AllowedEmail($email, $class));
+        $user = (new User($email))->setIsAdmin($admin)->setOnboarded(true)->setSeatsPerSlot($seats)->moveToClass($class);
+        foreach ($adminOf as $administered) {
+            $user->addAdministeredClass($administered);
+        }
         foreach ($teaches as $subject) {
             $user->addTutorSubject($subject);
         }
@@ -50,9 +80,9 @@ abstract class IntegrationTestCase extends KernelTestCase
         return $user;
     }
 
-    protected function subject(string $name): Subject
+    protected function subject(string $name, ?SchoolClass $class = null): Subject
     {
-        $subject = new Subject($name);
+        $subject = new Subject($name, $class ?? $this->defaultClass());
         $this->em->persist($subject);
         $this->em->flush();
 
@@ -60,10 +90,10 @@ abstract class IntegrationTestCase extends KernelTestCase
     }
 
     /** A slot given in school time (Paris), e.g. "2026-11-26 17:00". */
-    protected function slot(string $start, int $minutes = 60, ?User $admin = null, bool $fromEvent = false): TutoringSlot
+    protected function slot(string $start, int $minutes = 60, ?User $admin = null, bool $fromEvent = false, ?SchoolClass $class = null): TutoringSlot
     {
         $startAt = new \DateTimeImmutable($start, new \DateTimeZone('Europe/Paris'));
-        $slot = (new TutoringSlot($startAt->setTimezone(new \DateTimeZone('UTC')), $startAt->modify("+$minutes minutes")->setTimezone(new \DateTimeZone('UTC')), 'Moho 1.2', $admin))
+        $slot = (new TutoringSlot($class ?? $this->defaultClass(), $startAt->setTimezone(new \DateTimeZone('UTC')), $startAt->modify("+$minutes minutes")->setTimezone(new \DateTimeZone('UTC')), 'Moho 1.2', $admin))
             ->setFromEvent($fromEvent);
         $this->em->persist($slot);
         $this->em->flush();

@@ -3,6 +3,7 @@
 namespace App\Tests\Functional;
 
 use App\Entity\Notion;
+use App\Entity\SchoolClass;
 use App\Entity\SessionReport;
 use App\Entity\Subject;
 use App\Entity\TutoringRequest;
@@ -20,6 +21,7 @@ final class ReportFlowTest extends WebTestCase
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
+    private SchoolClass $schoolClass;
     private Subject $c;
     private User $lea;
     private User $tom;
@@ -32,13 +34,14 @@ final class ReportFlowTest extends WebTestCase
         self::mockTime('2026-11-24 10:00:00 UTC');
         $this->em = self::getContainer()->get(EntityManagerInterface::class);
 
-        $this->em->persist($this->c = new Subject('Langage C'));
+        $this->em->persist($this->schoolClass = new SchoolClass('FISA3C', '2026-2027'));
+        $this->em->persist($this->c = new Subject('Langage C', $this->schoolClass));
         $this->lea = $this->makeUser('lea.martin', teaches: [$this->c]);
         $this->tom = $this->makeUser('tom.bernard');
         $this->em->persist(new Notion($this->c, 'Pointeurs'));
         $this->em->persist(new Notion($this->c, 'Listes chaînées'));
         $start = new \DateTimeImmutable('2026-11-23 16:00 UTC');
-        $this->em->persist($slot = new TutoringSlot($start, $start->modify('+1 hour'), 'Moho 1.2'));
+        $this->em->persist($slot = new TutoringSlot($this->schoolClass, $start, $start->modify('+1 hour'), 'Moho 1.2'));
         $this->session = new TutoringRequest($slot, $this->c, $this->tom, $this->lea, 'Pointeurs');
         $this->session->accept($start, null);
         $this->em->persist($this->session);
@@ -147,7 +150,7 @@ final class ReportFlowTest extends WebTestCase
         $this->client->request('GET', '/admin/follow-up/export?period=all');
         self::assertResponseHeaderSame('Content-Type', 'text/csv; charset=UTF-8');
         $csv = (string) $this->client->getResponse()->getContent();
-        self::assertStringStartsWith("\xEF\xBB\xBFDate;", $csv);
+        self::assertStringStartsWith("\xEF\xBB\xBFClasse;Date;", $csv);
         self::assertStringContainsString(';"Langage C";"Lea Martin";"Tom Bernard";"Fiche manquante";60;', $csv);
         self::assertStringContainsString('"Notions demandées";"Notions vues"', $csv);
     }
@@ -159,7 +162,7 @@ final class ReportFlowTest extends WebTestCase
         // Dashboard: the last 30 days and what needs attention (Léa has not filled yesterday's report yet).
         $this->client->request('GET', '/admin');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('body', 'Les 30 derniers jours');
+        self::assertSelectorTextContains('body', 'FISA3C 2026-2027 · les 30 derniers jours');
         self::assertSelectorTextContains('#st-alerts-title', 'Rien à signaler');
 
         // Four days later, the report is late.
@@ -189,7 +192,7 @@ final class ReportFlowTest extends WebTestCase
 
     private function makeUser(string $local, bool $admin = false, array $teaches = []): User
     {
-        $user = (new User($local.'@isen-ouest.yncrea.fr'))->setIsAdmin($admin)->setOnboarded(true);
+        $user = (new User($local.'@isen-ouest.yncrea.fr'))->setIsAdmin($admin)->setOnboarded(true)->moveToClass($this->managedClass());
         foreach ($teaches as $subject) {
             $user->addTutorSubject($subject);
         }
@@ -197,5 +200,15 @@ final class ReportFlowTest extends WebTestCase
         $this->em->flush();
 
         return $user;
+    }
+
+    /** Doctrine is reset after each request: work on a managed copy of the class. */
+    private function managedClass(): SchoolClass
+    {
+        if (null === $this->schoolClass->getId()) {
+            return $this->schoolClass;
+        }
+
+        return $this->em->find(SchoolClass::class, $this->schoolClass->getId()) ?? $this->schoolClass;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Tests\Functional;
 
 use App\Entity\AllowedEmail;
+use App\Entity\SchoolClass;
 use App\Entity\Subject;
 use App\Entity\TutoringSlot;
 use App\Entity\User;
@@ -20,6 +21,7 @@ final class AppFlowTest extends WebTestCase
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
+    private SchoolClass $schoolClass;
 
     protected function setUp(): void
     {
@@ -28,6 +30,8 @@ final class AppFlowTest extends WebTestCase
         $this->client->disableReboot();
         self::mockTime('2026-11-24 10:00:00 UTC');
         $this->em = self::getContainer()->get(EntityManagerInterface::class);
+        $this->em->persist($this->schoolClass = new SchoolClass('FISA3C', '2026-2027'));
+        $this->em->flush();
     }
 
     public function testAnonymousVisitorsAreSentToTheLoginPage(): void
@@ -56,7 +60,7 @@ final class AppFlowTest extends WebTestCase
 
     public function testFirstLoginCreatesTheAccountThenOnboarding(): void
     {
-        $this->em->persist(new AllowedEmail('nouveau.venu@isen-ouest.yncrea.fr'));
+        $this->em->persist(new AllowedEmail('nouveau.venu@isen-ouest.yncrea.fr', $this->schoolClass));
         $this->em->flush();
 
         $this->client->request('GET', '/login');
@@ -72,6 +76,7 @@ final class AppFlowTest extends WebTestCase
         $user = $this->em->getRepository(User::class)->findOneBy(['email' => 'nouveau.venu@isen-ouest.yncrea.fr']);
         self::assertNotNull($user, 'account created after the right code');
         self::assertSame('Nouveau', $user->getFirstName());
+        self::assertSame($this->schoolClass->getId(), $user->getSchoolClass()?->getId(), 'the class list decides the class');
 
         // Until onboarding is done, every page sends back to it.
         $this->client->request('GET', '/dashboard');
@@ -83,7 +88,7 @@ final class AppFlowTest extends WebTestCase
 
     public function testAWrongCodeDoesNotCreateAnAccount(): void
     {
-        $this->em->persist(new AllowedEmail('nouveau.venu@isen-ouest.yncrea.fr'));
+        $this->em->persist(new AllowedEmail('nouveau.venu@isen-ouest.yncrea.fr', $this->schoolClass));
         $this->em->flush();
 
         $this->client->request('GET', '/login');
@@ -143,7 +148,7 @@ final class AppFlowTest extends WebTestCase
 
     public function testAdminCreatesASlotThenAStudentBooksAndTheTutorAccepts(): void
     {
-        $c = new Subject('Langage C');
+        $c = new Subject('Langage C', $this->schoolClass);
         $this->em->persist($c);
         $admin = $this->makeUser('lea.martin', admin: true, teaches: [$c], seats: 2);
         $tutee = $this->makeUser('tom.bernard');
@@ -180,12 +185,12 @@ final class AppFlowTest extends WebTestCase
 
     public function testNobodyCanAnswerSomeoneElsesRequest(): void
     {
-        $c = new Subject('Langage C');
+        $c = new Subject('Langage C', $this->schoolClass);
         $this->em->persist($c);
         $tutor = $this->makeUser('lea.martin', teaches: [$c]);
         $tutee = $this->makeUser('tom.bernard');
         $intruder = $this->makeUser('paul.guerin');
-        $slot = new TutoringSlot(new \DateTimeImmutable('2026-11-26 16:00 UTC'), new \DateTimeImmutable('2026-11-26 17:00 UTC'));
+        $slot = new TutoringSlot($this->schoolClass, new \DateTimeImmutable('2026-11-26 16:00 UTC'), new \DateTimeImmutable('2026-11-26 17:00 UTC'));
         $this->em->persist($slot);
         $request = new \App\Entity\TutoringRequest($slot, $c, $tutee, $tutor, 'Aide');
         $this->em->persist($request);
@@ -198,7 +203,7 @@ final class AppFlowTest extends WebTestCase
 
     private function makeUser(string $local, bool $admin = false, array $teaches = [], int $seats = 1): User
     {
-        $user = (new User($local.'@isen-ouest.yncrea.fr'))->setIsAdmin($admin)->setOnboarded(true)->setSeatsPerSlot($seats);
+        $user = (new User($local.'@isen-ouest.yncrea.fr'))->setIsAdmin($admin)->setOnboarded(true)->setSeatsPerSlot($seats)->moveToClass($this->managedClass());
         foreach ($teaches as $subject) {
             $user->addTutorSubject($subject);
         }
@@ -206,5 +211,15 @@ final class AppFlowTest extends WebTestCase
         $this->em->flush();
 
         return $user;
+    }
+
+    /** Doctrine is reset after each request: work on a managed copy of the class. */
+    private function managedClass(): SchoolClass
+    {
+        if (null === $this->schoolClass->getId()) {
+            return $this->schoolClass;
+        }
+
+        return $this->em->find(SchoolClass::class, $this->schoolClass->getId()) ?? $this->schoolClass;
     }
 }
