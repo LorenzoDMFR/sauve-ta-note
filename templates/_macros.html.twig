@@ -1,0 +1,58 @@
+{# Small reusable pieces. Icons are inline SVG (no icon font, no external request). #}
+
+{% macro icon(name) %}
+  {%- set paths = {
+    home: '<path d="M4 11l8-7 8 7v9H4z"/>',
+    calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    chat: '<path d="M4 5h16v11H8l-4 4z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    left: '<path d="M15 18l-6-6 6-6"/>',
+    right: '<path d="M9 6l6 6-6 6"/>',
+    check: '<path d="M5 12l5 5L20 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+    clipboard: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
+    tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  } -%}
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ paths[name]|default('')|raw }}</svg>
+{%- endmacro %}
+
+{% macro logo(size = 32) %}
+  {#- "A+" with a lifebuoy thrown around the A: the grade is saved.
+      The ring is drawn in two halves: the back half behind the A, the front half over it. -#}
+  <svg class="logo-mark" width="{{ size }}" height="{{ size }}" viewBox="0 0 64 64" aria-hidden="true"><g class="logo-ring"><ellipse cx="32" cy="40" rx="22" ry="8" fill="none" stroke="#F28B66" stroke-width="7"/><ellipse cx="32" cy="40" rx="22" ry="8" fill="none" stroke="#2747C9" stroke-width="7" stroke-dasharray="3.25 18.36 6.5 18.36 6.5 18.36 6.5 18.36 3.25 0"/></g><path d="M13 56L32 9L51 56" fill="none" stroke="#16181D" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><g class="logo-ring"><path d="M10 40A22 8 0 0 0 54 40" fill="none" stroke="#F28B66" stroke-width="7"/><path d="M10 40A22 8 0 0 0 54 40" fill="none" stroke="#2747C9" stroke-width="7" stroke-dasharray="3.25 18.36 6.5 18.36 3.25 100"/></g><path class="logo-plus" d="M51 7V19M45 13H57" fill="none" stroke="#F28B66" stroke-width="5" stroke-linecap="round"/></svg>
+{%- endmacro %}
+
+{% macro brand(href) %}
+  <a class="brand" href="{{ href }}">{{ _self.logo() }}<span class="wordmark">Sauve Ta <span class="wordmark-note">Note</span></span></a>
+{%- endmacro %}
+
+{# State of a session report: filled, absent or missing (side: given = I am the tutor) #}
+{% macro report_badge(state, side = 'given') %}
+  {%- if state == 'filled' -%}<span class="badge badge--success">Fiche remplie</span>
+  {%- elseif state == 'absent' -%}<span class="badge badge--muted">Absence</span>
+  {%- else -%}<span class="badge badge--warning">{{ side == 'given' ? 'À remplir' : 'Fiche en attente' }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# Notions as small tags; "max" shows the first ones and "+n" #}
+{% macro notion_tags(notions, max = 0) %}
+  {%- set shown = max > 0 ? notions|slice(0, max) : notions -%}
+  <ul class="tags">
+    {%- for n in shown %}<li>{{ n.name }}</li>{% endfor -%}
+    {%- if max > 0 and notions|length > max %}<li class="tags__more">+{{ notions|length - max }}</li>{% endif -%}
+  </ul>
+{%- endmacro %}
+
+{% macro status_badge(status) %}
+  <span class="badge badge--{{ status.badge }}">{{ status.label }}</span>
+{%- endmacro %}
+
+{# "mardi 24 nov. · 16h30 – 17h30" in school time #}
+{% macro slot_when(slot, long = false) %}
+  {{- slot.startAt|format_datetime(pattern: long ? 'EEEE d MMMM' : 'EEE d MMM', locale: 'fr') }} · {{ slot.startAt|date('G\\hi') }} – {{ slot.endAt|date('G\\hi') -}}
+{% endmacro %}

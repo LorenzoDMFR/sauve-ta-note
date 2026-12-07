@@ -1,0 +1,51 @@
+{% import '_macros.html.twig' as ui %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f1">
+  <title>{% block title %}Sauve Ta Note{% endblock %} · tutorat entre étudiants</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Cellipse%20cx='32'%20cy='40'%20rx='22'%20ry='8'%20fill='none'%20stroke='%23F28B66'%20stroke-width='7'/%3E%3Cellipse%20cx='32'%20cy='40'%20rx='22'%20ry='8'%20fill='none'%20stroke='%232747C9'%20stroke-width='7'%20stroke-dasharray='3.25%2018.36%206.5%2018.36%206.5%2018.36%206.5%2018.36%203.25%200'/%3E%3Cpath%20d='M13%2056L32%209L51%2056'%20fill='none'%20stroke='%2316181D'%20stroke-width='8'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Cpath%20d='M10%2040A22%208%200%200%200%2054%2040'%20fill='none'%20stroke='%23F28B66'%20stroke-width='7'/%3E%3Cpath%20d='M10%2040A22%208%200%200%200%2054%2040'%20fill='none'%20stroke='%232747C9'%20stroke-width='7'%20stroke-dasharray='3.25%2018.36%206.5%2018.36%203.25%20100'/%3E%3Cpath%20d='M51%207V19M45%2013H57'%20fill='none'%20stroke='%23F28B66'%20stroke-width='5'%20stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="{{ asset('fonts/space-grotesk-latin-700-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ asset('fonts/inter-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  {% block importmap %}{{ importmap('app') }}{% endblock %}
+</head>
+<body>
+<div class="app">
+  {% if app.user %}
+    {% set route = app.request.attributes.get('_route') %}
+    <header class="topbar">
+      {{ ui.brand(path('app_dashboard')) }}
+      <a class="avatar avatar--dark" href="{{ path('app_profile') }}" aria-label="Mon profil">{{ app.user.initials }}</a>
+    </header>
+    <nav class="tabbar" aria-label="Navigation principale">
+      <a href="{{ path('app_dashboard') }}" {{ route == 'app_dashboard' ? 'aria-current="page"' }}>{{ ui.icon('home') }}Accueil</a>
+      <a href="{{ path('app_planning') }}" {{ route in ['app_planning', 'app_slot'] ? 'aria-current="page"' }}>{{ ui.icon('calendar') }}Planning</a>
+      <a href="{{ path('app_requests') }}" {{ route == 'app_requests' ? 'aria-current="page"' }}>{{ ui.icon('chat') }}Demandes
+        {%- set navPendingBadge = pending_received_count() -%}
+        {% if navPendingBadge > 0 %}<span class="count" aria-label="{{ navPendingBadge }} à traiter">{{ navPendingBadge }}</span>{% endif -%}
+      </a>
+      <a href="{{ path('app_reports') }}" {{ route starts with 'app_report' or route == 'app_notions' ? 'aria-current="page"' }}>{{ ui.icon('clipboard') }}Fiches
+        {#- Variables set here are shared with the page blocks: keep these names unique. -#}
+        {%- set navReportsBadge = reports_to_fill_count() -%}
+        {% if navReportsBadge > 0 %}<span class="count count--warm" aria-label="{{ navReportsBadge }} à remplir">{{ navReportsBadge }}</span>{% endif -%}
+      </a>
+      <a href="{{ path('app_profile') }}" {{ route == 'app_profile' ? 'aria-current="page"' }}>{{ ui.icon('user') }}Profil</a>
+    </nav>
+  {% endif %}
+
+  <main class="page {% block page_class %}{% endblock %}">
+    {% include '_partials/flashes.html.twig' %}
+    {% block body %}{% endblock %}
+  </main>
+
+  {% block footer %}
+    <footer class="footer">
+      Projet étudiant indépendant, non affilié à l’ISEN ·
+      <a href="{{ path('app_terms') }}">Conditions d’utilisation</a> · <a href="{{ path('app_privacy') }}">Confidentialité</a> · <a href="{{ path('app_legal') }}">Mentions légales</a>
+    </footer>
+  {% endblock %}
+</div>
+</body>
+</html>

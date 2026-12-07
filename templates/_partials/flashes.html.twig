@@ -1,0 +1,10 @@
+{% set flashes = app.flashes %}
+{% if flashes is not empty %}
+  <div class="flashes" role="status" {{ flashes.confetti is defined ? 'data-confetti' }}>
+    {% for type, messages in flashes|filter((m, type) => type != 'confetti') %}
+      {% for message in messages %}
+        <p class="flash flash--{{ type }}" id="flash-{{ type }}-{{ loop.index }}">{{ message }}</p>
+      {% endfor %}
+    {% endfor %}
+  </div>
+{% endif %}

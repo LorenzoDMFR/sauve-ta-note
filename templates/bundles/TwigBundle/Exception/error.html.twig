@@ -1,0 +1,15 @@
+{% extends 'base.html.twig' %}
+{% block title %}Erreur{% endblock %}
+{% block page_class %}page--narrow page--public{% endblock %}
+{% block body %}
+  <div class="page-head" style="padding-top: 32px">
+    {% if status_code == 404 %}
+      <h1>Page introuvable</h1><p class="muted">Cette page n’existe pas, ou elle ne te concerne pas.</p>
+    {% elseif status_code == 403 %}
+      <h1>Accès refusé</h1><p class="muted">Cette page est réservée aux admins.</p>
+    {% else %}
+      <h1>Oups, une erreur</h1><p class="muted">Le problème est noté. Réessaie dans un instant.</p>
+    {% endif %}
+  </div>
+  <a class="btn" href="{{ path('app_home') }}">Retour à l’accueil</a>
+{% endblock %}

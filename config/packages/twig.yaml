@@ -1,0 +1,12 @@
+twig:
+    file_name_pattern: '*.twig'
+    # Dates are stored in UTC and shown in school time
+    date:
+        timezone: '%env(APP_TIMEZONE)%'
+        format: 'd/m/Y H:i'
+    globals:
+        allowed_email_domain: '%env(ALLOWED_EMAIL_DOMAIN)%'
+
+when@test:
+    twig:
+        strict_variables: true
