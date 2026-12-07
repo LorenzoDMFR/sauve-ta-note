@@ -1,0 +1,6 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;">Ta demande en {{ request.subject.name }} à {{ request.tutor.fullName }} n’a pas reçu de réponse à temps : elle a expiré.</p>
+  <p style="margin:0;"><a href="{{ url('app_planning') }}" style="color:#2747c9;">Voir les prochains créneaux</a></p>
+{% endblock %}

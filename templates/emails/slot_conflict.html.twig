@@ -1,0 +1,8 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;">Après la dernière mise à jour du planning, un cours tombe sur le créneau de tutorat du {% include 'emails/_slot.html.twig' with {slot: slot} %} :<br>
+    <strong>{{ event.label }}</strong>, {{ event.startAt|date('G\\hi') }} – {{ event.endAt|date('G\\hi') }}.</p>
+  <p style="margin:0;">{{ recipient.admin ? 'En tant qu’admin, tu peux garder ou supprimer ce créneau.' : 'Les admins vont décider de garder ou supprimer ce créneau. Tu seras prévenu.' }}
+    <a href="{{ url('app_slot', {id: slot.id}) }}" style="color:#2747c9;">Voir le créneau</a></p>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;">Le planning de la classe n’a pas pu être lu {{ status.failedAttempts }} fois de suite. Le site garde le dernier planning connu{{ status.lastSuccessAt ? ' (' ~ status.lastSuccessAt|date('d/m à H:i') ~ ')' }}.</p>
+  <p style="margin:0 0 12px;">Dernière erreur : {{ status.lastError }}</p>
+  <p style="margin:0;">Vérifie l’adresse du flux ICS (variable PLANNING_ICS_URL). <a href="{{ url('admin') }}" style="color:#2747c9;">Espace admin</a></p>
+{% endblock %}

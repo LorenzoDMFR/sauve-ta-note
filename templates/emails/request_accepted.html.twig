@@ -1,0 +1,8 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;"><strong>{{ request.tutor.fullName }}</strong> a accepté ta demande en <strong>{{ request.subject.name }}</strong> :<br>
+    {% include 'emails/_slot.html.twig' with {slot: request.slot} %}</p>
+  {% if request.effectivePlace %}<p style="margin:0 0 12px;">Lieu : {{ request.effectivePlace }}</p>{% endif %}
+  <p style="margin:0;">Contact : {{ request.tutor.email }}</p>
+{% endblock %}

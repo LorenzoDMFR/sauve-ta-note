@@ -1,0 +1,14 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;"><strong>{{ request.tutee.fullName }}</strong> te demande un tutorat en <strong>{{ request.subject.name }}</strong> :<br>
+    {% include 'emails/_slot.html.twig' with {slot: request.slot} %}</p>
+  {% if request.notions is not empty %}
+    <p style="margin:0 0 6px;font-weight:600;">Notions à travailler :</p>
+    <p style="margin:0 0 16px;">{% for n in request.notions %}<span style="display:inline-block;margin:0 6px 6px 0;padding:3px 10px;border-radius:12px;background:#e8ecfb;color:#1a3296;font-size:14px;">{{ n.name }}</span>{% endfor %}</p>
+  {% endif %}
+  {% if request.message %}
+    <p style="margin:0 0 16px;padding:12px;background:#f6f5f1;border-radius:10px;">« {{ request.message }} »</p>
+  {% endif %}
+  <p style="margin:0;"><a href="{{ url('app_requests') }}" style="color:#2747c9;">Répondre sur Sauve Ta Note</a></p>
+{% endblock %}

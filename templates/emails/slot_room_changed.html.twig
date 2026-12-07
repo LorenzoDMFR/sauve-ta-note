@@ -1,0 +1,7 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;">La séance de {{ request.subject.name }} du {% include 'emails/_slot.html.twig' with {slot: request.slot} %} change de salle :
+    <strong>{{ request.slot.room ?? 'salle à préciser' }}</strong>{{ oldRoom ? ' (au lieu de ' ~ oldRoom ~ ')' }}.</p>
+  <p style="margin:0;"><a href="{{ url('app_slot', {id: request.slot.id}) }}" style="color:#2747c9;">Voir le créneau</a></p>
+{% endblock %}

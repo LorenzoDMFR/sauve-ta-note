@@ -1,0 +1,7 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;">Le créneau de tutorat du {% include 'emails/_slot.html.twig' with {slot: request.slot} %} a été supprimé par un admin.
+    {{ recipient == request.tutee ? 'Ta demande en ' ~ request.subject.name ~ ' avec ' ~ request.tutor.fullName : 'La séance avec ' ~ request.tutee.fullName }} est donc annulée.</p>
+  <p style="margin:0;"><a href="{{ url('app_planning') }}" style="color:#2747c9;">Voir les autres créneaux</a></p>
+{% endblock %}
