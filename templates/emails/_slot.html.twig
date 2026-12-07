@@ -1,0 +1,1 @@
+{{ slot.startAt|format_datetime(pattern: 'EEEE d MMMM', locale: 'fr') }}, {{ slot.startAt|date('G\\hi') }} – {{ slot.endAt|date('G\\hi') }}{{ slot.room ? ' (' ~ slot.room ~ ')' }}
