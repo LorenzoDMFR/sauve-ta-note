@@ -1,0 +1,11 @@
+{% extends 'emails/base.html.twig' %}
+{% block content %}
+  <p style="margin:0 0 12px;">Bonjour {{ user.firstName }},</p>
+  <p style="margin:0 0 12px;">Merci pour ton aide ! Il reste {{ requests|length > 1 ? 'des fiches' : 'une fiche' }} de séance à remplir (une minute chacune : les notions vues, et un mot si tu veux) :</p>
+  <ul style="margin:0 0 16px;padding-left:20px;">
+    {% for r in requests %}
+      <li style="margin:0 0 4px;"><strong>{{ r.subject.name }}</strong> avec {{ r.tutee.fullName }}, {% include 'emails/_slot.html.twig' with {slot: r.slot} %}</li>
+    {% endfor %}
+  </ul>
+  <p style="margin:0;"><a href="{{ url('app_reports') }}" style="color:#2747c9;">Remplir mes fiches sur Sauve Ta Note</a></p>
+{% endblock %}
