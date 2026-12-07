@@ -95,7 +95,7 @@ final class TutoringStatsTest extends IntegrationTestCase
 
         $stats = $this->service(TutoringStats::class);
         $now = new \DateTimeImmutable(self::NOW);
-        $all = new Filter(Period::resolve('all', null, null, $now, 'Europe/Paris'));
+        $all = new Filter(Period::resolve('all', null, null, $now, 'Europe/Paris'), [$this->defaultClass()]);
 
         $notions = $stats->requestedNotions($all);
         self::assertSame('Langage C', $notions[0]['subject'], 'most asked subject first');
@@ -105,14 +105,40 @@ final class TutoringStatsTest extends IntegrationTestCase
             ['name' => 'Listes chaînées', 'asked' => 1, 'seen' => 0],
         ], $notions[0]['notions']);
 
-        $onlyC = new Filter($all->period, $c);
+        $onlyC = new Filter($all->period, [$this->defaultClass()], null, $c);
         self::assertCount(1, $stats->requestedNotions($onlyC));
         self::assertSame(['Langage C'], array_column($stats->bySubject($onlyC), 'subject'));
         self::assertSame(2, $stats->summary($onlyC)['requests']);
 
-        $november = new Filter(Period::resolve('custom', '2026-11-01', '2026-11-15', $now, 'Europe/Paris'));
+        $november = new Filter(Period::resolve('custom', '2026-11-01', '2026-11-15', $now, 'Europe/Paris'), [$this->defaultClass()]);
         self::assertSame(1, $stats->summary($november)['requests'], 'only the English request on 2 November');
         self::assertCount(3, $stats->weekly($november), 'weeks of 26/10, 2/11 and 9/11');
+    }
+
+    public function testStatisticsStayInsideTheClassesShown(): void
+    {
+        $fisa3a = $this->schoolClass('FISA3A');
+        $cInC = $this->subject('Langage C');
+        $cInA = $this->subject('Langage C', $fisa3a);
+        $this->subject('FHS', $fisa3a); // nobody teaches it in FISA3A
+        $lea = $this->user('lea.martin', teaches: [$cInC]);
+        $lucas = $this->user('lucas.henry', teaches: [$cInA], class: $fisa3a);
+        $this->request($this->slot('2026-11-25 17:00'), $cInC, $this->user('tom.bernard'), $lea, 'accepted');
+        $this->request($this->slot('2026-11-25 17:00', class: $fisa3a), $cInA, $this->user('emma.leroy', class: $fisa3a), $lucas, 'accepted');
+
+        $stats = $this->service(TutoringStats::class);
+        $period = Period::resolve('all', null, null, new \DateTimeImmutable(self::NOW), 'Europe/Paris');
+        $both = new Filter($period, [$this->defaultClass(), $fisa3a]);
+        $onlyA = new Filter($period, [$this->defaultClass(), $fisa3a], $fisa3a);
+
+        self::assertSame(2, $stats->summary($both)['sessions']);
+        self::assertSame(1, $stats->summary($onlyA)['sessions']);
+        $names = array_column($stats->bySubject($both), 'subject');
+        sort($names);
+        self::assertSame(['FHS · FISA3A', 'Langage C · FISA3A', 'Langage C · FISA3C'], $names, 'same subject name in two classes: two lines');
+        self::assertSame(['Langage C'], array_column(array_filter($stats->bySubject($onlyA), static fn ($r) => $r['requests'] > 0), 'subject'));
+        self::assertSame(['FHS'], $stats->subjectsWithoutTutor($onlyA));
+        self::assertSame([], $stats->subjectsWithoutTutor(new Filter($period, [$this->defaultClass()])));
     }
 
     public function testColumnChartGeometry(): void
