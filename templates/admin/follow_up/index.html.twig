@@ -143,7 +143,14 @@
         </nav>
       </div>
       <p class="sub">Les plus récentes d’abord. Ouvre une séance pour lire sa fiche. Les notions en orange sont celles demandées en réservant (pas encore de fiche).</p>
-      {{ fu.sessions_table(rows, filter.period.query) }}
+      {{ fu.sessions_table(sessions.rows, filter.period.query, null, 'st-sessions', sessions.total) }}
+      {% if sessions.pages > 1 %}
+        <nav class="st-pager" aria-label="Pages">
+          {% if sessions.page > 1 %}<a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_index', filter.query|merge({view: 'sessions', page: sessions.page - 1})|merge(state ? {state: state} : {})) }}">← Plus récentes</a>{% endif %}
+          <span class="st-muted small">Page {{ sessions.page }} sur {{ sessions.pages }}</span>
+          {% if sessions.page < sessions.pages %}<a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_index', filter.query|merge({view: 'sessions', page: sessions.page + 1})|merge(state ? {state: state} : {})) }}">Plus anciennes →</a>{% endif %}
+        </nav>
+      {% endif %}
     </section>
   {% endif %}
 </div>

@@ -9,6 +9,12 @@ document.documentElement.classList.add('js');
 // 1. Filter bar: the subject applies at once, "Dates" opens the two date fields.
 for (const form of document.querySelectorAll('[data-filters]')) {
   form.querySelector('select[name="subject"]')?.addEventListener('change', () => form.requestSubmit());
+  // A new class: the subject of the old class no longer applies.
+  form.querySelector('select[name="class"]')?.addEventListener('change', () => {
+    const subject = form.querySelector('select[name="subject"]');
+    if (subject) subject.value = '';
+    form.requestSubmit();
+  });
   const toggle = form.querySelector('[data-dates-toggle]');
   const dates = form.querySelector('[data-dates]');
   toggle?.addEventListener('click', () => {

@@ -6,7 +6,8 @@ use Doctrine\DBAL\Connection;
 use Psr\Clock\ClockInterface;
 
 /**
- * Figures for the admin statistics page, computed in plain SQL (PostgreSQL).
+ * Figures for the admin statistics page, computed in plain SQL (PostgreSQL),
+ * limited to the classes of the filter.
  *
  * Privacy: only totals per subject and per tutor. The page never lists who was
  * helped, because needing help says something about a student's results.
@@ -101,7 +102,12 @@ final class TutoringStats
         }
 
         $rows = [];
-        foreach ($this->db->fetchAllAssociative('SELECT id, name FROM subject WHERE is_active OR id IN (SELECT subject_id FROM tutoring_request) ORDER BY name') as $subject) {
+        $multi = null !== $filter && $filter->isMultiClass();
+        foreach ($this->db->fetchAllAssociative(
+            'SELECT sub.id, sub.name, c.name AS class FROM subject sub JOIN school_class c ON c.id = sub.school_class_id
+             WHERE (sub.is_active OR sub.id IN (SELECT subject_id FROM tutoring_request))'.self::classSql($filter, 'sub.school_class_id').'
+             ORDER BY sub.name, c.name',
+        ) as $subject) {
             $id = (int) $subject['id'];
             if (null !== $filter?->subject && $filter->subject->getId() !== $id) {
                 continue;
@@ -109,7 +115,7 @@ final class TutoringStats
             $c = $counts[$id] ?? [];
             $rows[] = [
                 'id' => $id,
-                'subject' => (string) $subject['name'],
+                'subject' => $multi ? $subject['name'].' · '.$subject['class'] : (string) $subject['name'],
                 'tutees' => (int) ($c['tutees'] ?? 0),
                 'sessions' => (int) ($c['sessions'] ?? 0),
                 'requests' => (int) ($c['requests'] ?? 0),
@@ -230,9 +236,10 @@ final class TutoringStats
     public function requestedNotions(?Filter $filter = null): array
     {
         [$where, $params] = $this->where($filter);
+        $label = null !== $filter && $filter->isMultiClass() ? "sub.name || ' · ' || c.name" : 'sub.name';
         $subjects = [];
         foreach ($this->db->fetchAllAssociative(
-            'SELECT sub.name AS subject, n.name AS notion, COUNT(*) AS asked,
+            'SELECT sub.id AS subject_id, '.$label.' AS subject, n.name AS notion, COUNT(*) AS asked,
                     COUNT(rep.id) FILTER (WHERE EXISTS (
                         SELECT 1 FROM session_report_notion srn WHERE srn.session_report_id = rep.id AND srn.notion_id = n.id
                     )) AS seen
@@ -241,28 +248,29 @@ final class TutoringStats
              JOIN tutoring_slot s ON s.id = r.slot_id
              JOIN notion n ON n.id = trn.notion_id
              JOIN subject sub ON sub.id = n.subject_id
+             JOIN school_class c ON c.id = sub.school_class_id
              LEFT JOIN session_report rep ON rep.request_id = r.id AND NOT rep.tutee_absent
              WHERE TRUE '.$where.'
-             GROUP BY sub.name, n.name
+             GROUP BY sub.id, sub.name, c.name, n.name
              ORDER BY asked DESC, n.name',
             $params,
         ) as $row) {
-            $subjects[$row['subject']] ??= ['subject' => (string) $row['subject'], 'requests' => 0, 'notions' => []];
-            $subjects[$row['subject']]['notions'][] = ['name' => (string) $row['notion'], 'asked' => (int) $row['asked'], 'seen' => (int) $row['seen']];
+            $id = (int) $row['subject_id'];
+            $subjects[$id] ??= ['subject' => (string) $row['subject'], 'requests' => 0, 'notions' => []];
+            $subjects[$id]['notions'][] = ['name' => (string) $row['notion'], 'asked' => (int) $row['asked'], 'seen' => (int) $row['seen']];
         }
 
         // Requests with at least one notion, per subject.
         foreach ($this->db->fetchAllKeyValue(
-            'SELECT sub.name, COUNT(DISTINCT r.id)
+            'SELECT r.subject_id, COUNT(DISTINCT r.id)
              FROM tutoring_request r
              JOIN tutoring_slot s ON s.id = r.slot_id
-             JOIN subject sub ON sub.id = r.subject_id
              WHERE EXISTS (SELECT 1 FROM tutoring_request_notion trn WHERE trn.tutoring_request_id = r.id) '.$where.'
-             GROUP BY sub.name',
+             GROUP BY r.subject_id',
             $params,
-        ) as $name => $count) {
-            if (isset($subjects[$name])) {
-                $subjects[$name]['requests'] = (int) $count;
+        ) as $id => $count) {
+            if (isset($subjects[(int) $id])) {
+                $subjects[(int) $id]['requests'] = (int) $count;
             }
         }
 
@@ -272,16 +280,18 @@ final class TutoringStats
         return $result;
     }
 
-    /** @return list<string> active subjects where nobody can help right now */
-    public function subjectsWithoutTutor(): array
+    /** @return list<string> active subjects of the classes shown where nobody can help right now ("FHS · FISA3A" with several classes) */
+    public function subjectsWithoutTutor(?Filter $filter = null): array
     {
+        $label = null !== $filter && $filter->isMultiClass() ? "sub.name || ' · ' || c.name" : 'sub.name';
+
         return $this->db->fetchFirstColumn(
-            'SELECT sub.name FROM subject sub
-             WHERE sub.is_active AND NOT EXISTS (
+            'SELECT '.$label.' FROM subject sub JOIN school_class c ON c.id = sub.school_class_id
+             WHERE sub.is_active AND NOT c.is_archived'.self::classSql($filter, 'sub.school_class_id').' AND NOT EXISTS (
                 SELECT 1 FROM user_tutor_subject uts JOIN app_user u ON u.id = uts.user_id
                 WHERE uts.subject_id = sub.id AND u.is_active AND NOT u.is_paused
              )
-             ORDER BY sub.name',
+             ORDER BY sub.name, c.name',
         );
     }
 
@@ -303,7 +313,7 @@ final class TutoringStats
     /** @return array{0: string, 1: array<string, string|int>} SQL conditions on the slot date and the subject, and their parameters */
     private function where(?Filter $filter): array
     {
-        $where = '';
+        $where = self::classSql($filter, 's.school_class_id');
         $params = [];
         if (null !== $filter?->from()) {
             $where .= ' AND s.start_at >= CAST(:from AS timestamptz)';
@@ -319,6 +329,17 @@ final class TutoringStats
         }
 
         return [$where, $params];
+    }
+
+    /** " AND column IN (1, 2)" for the classes shown (ids are integers, inlined safely); nothing without a filter. */
+    private static function classSql(?Filter $filter, string $column): string
+    {
+        if (null === $filter) {
+            return '';
+        }
+        $ids = $filter->classIds();
+
+        return [] === $ids ? ' AND FALSE' : sprintf(' AND %s IN (%s)', $column, implode(', ', array_map('intval', $ids)));
     }
 
     private function utc(\DateTimeImmutable $date): string

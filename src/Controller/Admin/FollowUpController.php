@@ -2,14 +2,17 @@
 
 namespace App\Controller\Admin;
 
+use App\Entity\SchoolClass;
 use App\Entity\TutoringRequest;
 use App\Entity\User;
 use App\Report\FollowUp;
+use App\Report\SessionCriteria;
 use App\Repository\SessionReportRepository;
 use App\Repository\SubjectRepository;
 use App\Repository\TutoringRequestRepository;
 use App\Repository\UserRepository;
 use App\Stats\ColumnChart;
+use App\Stats\Filter;
 use App\Stats\FilterFactory;
 use App\Stats\Trend;
 use App\Stats\TutoringStats;
@@ -20,18 +23,21 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Follow-up of the tutoring: hours per tutor and per tutee, notions asked and
- * covered, every session with its report, what needs attention. Admins only.
+ * covered, every session with its report, what needs attention. School admins
+ * see every class, class admins only theirs.
  */
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('ROLE_CLASS_ADMIN')]
 #[AdminRoute('/follow-up', name: 'follow_up')]
 final class FollowUpController extends AbstractController
 {
     public const VIEWS = ['tutors' => 'Tuteurs', 'tutees' => 'Élèves', 'notions' => 'Notions', 'sessions' => 'Séances'];
     public const STATES = ['missing' => 'Fiches manquantes', 'absent' => 'Absences', 'filled' => 'Remplies'];
+    public const PER_PAGE = 50;
 
     public function __construct(
         private readonly FollowUp $followUp,
@@ -44,30 +50,26 @@ final class FollowUpController extends AbstractController
     public function index(Request $request, TutoringStats $stats, TutoringRequestRepository $requests, ClockInterface $clock): Response
     {
         $filter = $this->filters->fromRequest($request);
+        $criteria = SessionCriteria::fromFilter($filter);
         $view = $request->query->get('view');
         $view = isset(self::VIEWS[$view]) ? $view : 'tutors';
         $state = $request->query->get('state');
         $state = isset(self::STATES[$state]) ? $state : null;
 
-        $rows = $this->followUp->forFilter($filter);
-        $summary = $this->followUp->summary($rows);
+        $summary = $this->followUp->summary($criteria);
         $previous = $filter->previous();
-        $before = null !== $previous ? $this->followUp->summary($this->followUp->forFilter($previous)) : null;
+        $before = null !== $previous ? $this->followUp->summary(SessionCriteria::fromFilter($previous)) : null;
         if (0 === ($before['sessions'] ?? 0)) {
             $before = null; // nothing to compare with
         }
 
         $now = $clock->now();
-        $unanswered = array_values(array_filter(
-            $requests->findUnansweredSoon($now, $now->modify('+24 hours')),
-            static fn (TutoringRequest $r): bool => null === $filter->subject || $r->getSubject() === $filter->subject,
-        ));
-        $tutors = 'tutors' === $view ? $this->followUp->byTutor($rows, $filter->subject) : [];
-        $tutees = 'tutees' === $view ? $this->followUp->byTutee($rows) : [];
+        $tutors = 'tutors' === $view ? $this->followUp->byTutor($criteria) : [];
+        $tutees = 'tutees' === $view ? $this->followUp->byTutee($criteria) : [];
 
         return $this->render('admin/follow_up/index.html.twig', [
             'filter' => $filter,
-            'subjects' => $this->subjects->findActive(),
+            'subjects' => $this->subjects->findActiveIn($filter->shownClasses()),
             'view' => $view,
             'views' => self::VIEWS,
             'state' => $state,
@@ -81,18 +83,18 @@ final class FollowUpController extends AbstractController
                 'fillRate' => Trend::compare($summary['fillRate'], $before['fillRate'] ?? null, 'percent'),
                 'absent' => Trend::compare($summary['absent'], $before['absent'] ?? null, higherIsBetter: false),
             ],
-            'alerts' => $this->followUp->alerts($rows) + [
-                'unanswered' => $unanswered,
-                'withoutTutor' => null === $filter->subject ? $stats->subjectsWithoutTutor() : [],
+            'alerts' => $this->followUp->alerts($criteria) + [
+                'unanswered' => $this->unanswered($requests, $filter, $now),
+                'withoutTutor' => null === $filter->subject ? $stats->subjectsWithoutTutor($filter) : [],
             ],
-            'weekChart' => self::hoursChart($this->followUp->weekly($rows, true, $filter)),
+            'weekChart' => self::hoursChart($this->followUp->weekly($criteria, true)),
             'tutors' => $tutors,
             'maxTutorMinutes' => max([1, ...array_column($tutors, 'minutes')]),
             'tutees' => $tutees,
             'maxTuteeMinutes' => max([1, ...array_column($tutees, 'minutes')]),
-            'notions' => 'notions' === $view ? FollowUp::notions($rows) : [],
-            'rows' => 'sessions' === $view ? array_values(array_filter($rows, static fn (array $r): bool => null === $state || $r['state'] === $state)) : [],
-            'stateCounts' => array_count_values(array_column($rows, 'state')),
+            'notions' => 'notions' === $view ? $this->followUp->notions($criteria, $filter->isMultiClass()) : [],
+            'sessions' => 'sessions' === $view ? $this->followUp->page($criteria, $state, $request->query->getInt('page', 1), self::PER_PAGE) : null,
+            'stateCounts' => ['filled' => $summary['filled'], 'absent' => $summary['absent'], 'missing' => $summary['missing']],
         ]);
     }
 
@@ -100,27 +102,32 @@ final class FollowUpController extends AbstractController
     public function person(User $person, Request $request): Response
     {
         $filter = $this->filters->fromRequest($request, withSubject: false);
-        $asTutor = $this->followUp->forFilter($filter, tutor: $person);
-        $asTutee = $this->followUp->forFilter($filter, tutee: $person);
+        $this->assertCanFollow($person, $filter);
+        // Only the sessions of the classes this admin manages are shown.
+        $scope = new Filter($filter->period, $filter->classes);
+        $asTutor = SessionCriteria::fromFilter($scope, tutor: $person);
+        $asTutee = SessionCriteria::fromFilter($scope, tutee: $person);
+        $tutorRows = $this->followUp->sessions($asTutor);
+        $tuteeRows = $this->followUp->sessions($asTutee);
 
         return $this->render('admin/follow_up/person.html.twig', [
             'person' => $person,
             'filter' => $filter,
             'tutor' => [
-                'rows' => $asTutor,
+                'rows' => $tutorRows,
                 'summary' => $this->followUp->summary($asTutor),
-                'subjects' => FollowUp::minutesBySubject($asTutor, true),
-                'notions' => FollowUp::notions($asTutor),
-                'chart' => self::hoursChart($this->followUp->weekly($asTutor, true, $filter)),
-                'tutees' => $this->people($asTutor, false),
+                'subjects' => $this->followUp->minutesBySubject($asTutor, true),
+                'notions' => $this->followUp->notions($asTutor),
+                'chart' => self::hoursChart($this->followUp->weekly($asTutor, true)),
+                'tutees' => self::people($tutorRows, false),
             ],
             'tutee' => [
-                'rows' => $asTutee,
+                'rows' => $tuteeRows,
                 'summary' => $this->followUp->summary($asTutee),
-                'subjects' => FollowUp::minutesBySubject($asTutee, false),
-                'notions' => FollowUp::notions($asTutee),
-                'chart' => self::hoursChart($this->followUp->weekly($asTutee, false, $filter)),
-                'tutors' => $this->people($asTutee, true),
+                'subjects' => $this->followUp->minutesBySubject($asTutee, false),
+                'notions' => $this->followUp->notions($asTutee),
+                'chart' => self::hoursChart($this->followUp->weekly($asTutee, false)),
+                'tutors' => self::people($tuteeRows, true),
             ],
         ]);
     }
@@ -128,6 +135,10 @@ final class FollowUpController extends AbstractController
     #[AdminRoute('/session/{id}', name: 'session', options: ['requirements' => ['id' => '\d+']])]
     public function session(TutoringRequest $session, SessionReportRepository $reports): Response
     {
+        $admin = $this->getUser();
+        if (!$admin instanceof User || !$admin->isAdminOf($session->getSlot()->getSchoolClass())) {
+            throw new NotFoundHttpException();
+        }
         $report = $reports->findOneByRequest($session);
         $seen = $report ? array_map(static fn ($n): int => (int) $n->getId(), $report->getNotions()->toArray()) : [];
 
@@ -148,9 +159,16 @@ final class FollowUpController extends AbstractController
     {
         $person = $request->query->getInt('person') > 0 ? $users->find($request->query->getInt('person')) : null;
         $filter = $this->filters->fromRequest($request, withSubject: null === $person);
-        $rows = null === $person
-            ? $this->followUp->forFilter($filter)
-            : [...$this->followUp->forFilter($filter, tutor: $person), ...$this->followUp->forFilter($filter, tutee: $person)];
+        if (null === $person) {
+            $rows = $this->followUp->sessions(SessionCriteria::fromFilter($filter));
+        } else {
+            $this->assertCanFollow($person, $filter);
+            $scope = new Filter($filter->period, $filter->classes);
+            $rows = [
+                ...$this->followUp->sessions(SessionCriteria::fromFilter($scope, tutor: $person)),
+                ...$this->followUp->sessions(SessionCriteria::fromFilter($scope, tutee: $person)),
+            ];
+        }
         usort($rows, static fn (array $a, array $b): int => $b['request']->getSlot()->getStartAt() <=> $a['request']->getSlot()->getStartAt());
         $state = $request->query->get('state');
         if (isset(self::STATES[$state])) {
@@ -163,11 +181,12 @@ final class FollowUpController extends AbstractController
 
         $out = fopen('php://temp', 'r+');
         fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, ['Date', 'Début', 'Fin', 'Matière', 'Tuteur', 'Élève', 'Fiche', 'Durée (min)', 'Notions demandées', 'Notions vues', 'Avant', 'Après'], ';', '"', '');
+        fputcsv($out, ['Classe', 'Date', 'Début', 'Fin', 'Matière', 'Tuteur', 'Élève', 'Fiche', 'Durée (min)', 'Notions demandées', 'Notions vues', 'Avant', 'Après'], ';', '"', '');
         foreach ($rows as $row) {
             $r = $row['request'];
             $report = $row['report'];
             fputcsv($out, array_map(self::cell(...), [
+                $r->getSlot()->getSchoolClass()->getLabel(),
                 $r->getSlot()->getStartAt()->setTimezone($tz)->format('d/m/Y'),
                 $r->getSlot()->getStartAt()->setTimezone($tz)->format('H:i'),
                 $r->getSlot()->getEndAt()->setTimezone($tz)->format('H:i'),
@@ -197,6 +216,35 @@ final class FollowUpController extends AbstractController
         return $response;
     }
 
+    /** An admin follows the people of the classes they manage (a school admin: everyone). */
+    private function assertCanFollow(User $person, Filter $filter): void
+    {
+        $admin = $this->getUser();
+        if (!$admin instanceof User) {
+            throw new NotFoundHttpException();
+        }
+        if ($admin->isAdmin()) {
+            return;
+        }
+        $classes = array_merge([$person->getSchoolClass()], $person->getAdministeredClasses()->toArray());
+        foreach ($classes as $schoolClass) {
+            if ($schoolClass instanceof SchoolClass && in_array($schoolClass, $filter->classes, true)) {
+                return;
+            }
+        }
+        throw new NotFoundHttpException();
+    }
+
+    /** @return list<TutoringRequest> pending requests of the classes shown whose slot starts within 24 h */
+    private function unanswered(TutoringRequestRepository $requests, Filter $filter, \DateTimeImmutable $now): array
+    {
+        return array_values(array_filter(
+            $requests->findUnansweredSoon($now, $now->modify('+24 hours')),
+            static fn (TutoringRequest $r): bool => in_array($r->getSlot()->getSchoolClass(), $filter->shownClasses(), true)
+                && (null === $filter->subject || $r->getSubject() === $filter->subject),
+        ));
+    }
+
     /**
      * Hours per week as a column chart.
      *
@@ -217,7 +265,7 @@ final class FollowUpController extends AbstractController
      *
      * @return list<array{user: User, sessions: int, minutes: int}>
      */
-    private function people(array $rows, bool $tutors): array
+    private static function people(array $rows, bool $tutors): array
     {
         $people = [];
         foreach ($rows as $row) {

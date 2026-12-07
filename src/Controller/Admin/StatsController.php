@@ -13,8 +13,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-/** Admin statistics: demand and supply per subject, per week, notions asked, most active tutors. */
-#[IsGranted('ROLE_ADMIN')]
+/** Admin statistics of the admin's classes: demand and supply per subject, per week, notions asked, most active tutors. */
+#[IsGranted('ROLE_CLASS_ADMIN')]
 #[AdminRoute('/stats', name: 'stats')]
 final class StatsController extends AbstractController
 {
@@ -35,7 +35,7 @@ final class StatsController extends AbstractController
 
         return $this->render('admin/stats.html.twig', [
             'filter' => $filter,
-            'subjects' => $subjects->findActive(),
+            'subjects' => $subjects->findActiveIn($filter->shownClasses()),
             'summary' => $summary,
             'previousLabel' => null !== $before ? $filter->period->previousLabel : null,
             'trends' => [
@@ -57,7 +57,7 @@ final class StatsController extends AbstractController
             'notions' => $stats->requestedNotions($filter),
             'tutors' => $tutors,
             'maxHours' => max([1, ...array_column($tutors, 'hours')]),
-            'withoutTutor' => $stats->subjectsWithoutTutor(),
+            'withoutTutor' => $stats->subjectsWithoutTutor($filter),
         ]);
     }
 }

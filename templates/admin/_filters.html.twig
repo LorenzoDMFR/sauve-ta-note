@@ -4,7 +4,7 @@
   filter: App\Stats\Filter ; subjects: active subjects, or null to hide the subject choice
   export: optional URL of a CSV export with the same filter
 #}
-{% set subjectQuery = filter.subject ? {subject: filter.subject.id} : {} %}
+{% set subjectQuery = (filter.subject ? {subject: filter.subject.id} : {})|merge(filter.schoolClass ? {class: filter.schoolClass.id} : {}) %}
 <form class="st-filters" method="get" action="{{ path(route, params) }}" data-filters>
   <input type="hidden" name="period" value="{{ filter.period.key }}">
   {% for name, value in params|filter((v, k) => k != 'id') %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
@@ -25,16 +25,24 @@
     <button class="st-btn st-btn--sm" type="submit" name="period" value="custom">Appliquer</button>
   </div>
 
+  {% if filter.classes|length > 1 and withClass|default(true) %}
+    <label class="visually-hidden" for="st-class">Classe</label>
+    <select id="st-class" name="class" data-reset="subject">
+      <option value="">Toutes les classes</option>
+      {% for c in filter.classes %}<option value="{{ c.id }}" {{ filter.schoolClass and filter.schoolClass.id == c.id ? 'selected' }}>{{ c.label }}{{ c.archived ? ' (archivée)' }}</option>{% endfor %}
+    </select>
+  {% endif %}
+
   {% if subjects is not null %}
     <label class="visually-hidden" for="st-subject">Matière</label>
     <select id="st-subject" name="subject">
       <option value="">Toutes les matières</option>
-      {% for s in subjects %}<option value="{{ s.id }}" {{ filter.subject and filter.subject.id == s.id ? 'selected' }}>{{ s.name }}</option>{% endfor %}
+      {% for s in subjects %}<option value="{{ s.id }}" {{ filter.subject and filter.subject.id == s.id ? 'selected' }}>{{ s.name }}{{ filter.multiClass ? ' · ' ~ s.schoolClass.name }}</option>{% endfor %}
     </select>
-    <button class="st-btn st-btn--sm st-apply" type="submit">Filtrer</button>
   {% endif %}
+  {% if (filter.classes|length > 1 and withClass|default(true)) or subjects is not null %}<button class="st-btn st-btn--sm st-apply" type="submit">Filtrer</button>{% endif %}
 
   <span class="st-spacer"></span>
-  <span class="st-filters__period">{{ filter.period.label }}{{ filter.subject ? ' · ' ~ filter.subject.name }}</span>
+  <span class="st-filters__period">{{ filter.period.label }}{{ filter.schoolClass and filter.classes|length > 1 ? ' · ' ~ filter.schoolClass.name }}{{ filter.subject ? ' · ' ~ filter.subject.name }}</span>
   {% if export|default(null) %}<a class="st-btn st-btn--sm" href="{{ export }}"><i class="fa fa-file-csv"></i> CSV</a>{% endif %}
 </form>

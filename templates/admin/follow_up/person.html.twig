@@ -26,7 +26,7 @@
     <a class="st-btn" href="{{ path('admin_follow_up_export', filter.query|merge({person: person.id})) }}"><i class="fa fa-file-csv"></i> Ses séances (CSV)</a>
   </section>
 
-  {% include 'admin/_filters.html.twig' with {route: 'admin_follow_up_person', params: {id: person.id}, filter: filter, subjects: null} %}
+  {% include 'admin/_filters.html.twig' with {route: 'admin_follow_up_person', params: {id: person.id}, filter: filter, subjects: null, withClass: false} %}
 
   {% if tutor.rows is empty and tutee.rows is empty %}
     <section class="st-card"><p class="st-empty">Aucune séance sur cette période, ni comme tuteur ni comme élève.</p></section>

@@ -212,6 +212,7 @@ a.st-tile:hover { border-color: var(--st-accent-2); }
 .st-table th[aria-sort="descending"]::after { border-top-color: var(--st-ink); }
 .st-table a.st-person { color: var(--st-ink); font-weight: 600; text-decoration: none; }
 .st-table a.st-person:hover { color: var(--st-accent); text-decoration: underline; }
+.st-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
 .st-table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .st-search { position: relative; }
 .st-search i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--st-muted); font-size: .8rem; }
