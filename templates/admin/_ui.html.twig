@@ -1,0 +1,74 @@
+{# Pieces shared by the admin pages made by hand. #}
+
+{# Change since the previous period: ▲ +3 (green when good news). #}
+{% macro trend(t) %}
+  {%- if t -%}
+    <span class="st-trend st-trend--{{ t.tone }}" title="Par rapport à la période précédente">{{ t.direction == 'up' ? '▲' : (t.direction == 'down' ? '▼' : '') }} {{ t.label }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# A key figure. tone: null (accent), good, warn, coral, neutral #}
+{% macro tile(label, value, hint = null, trend = null, icon = null, tone = null, href = null, valueClass = '') %}
+  {% import _self as ui %}
+  {% set tag = href ? 'a' : 'div' %}
+  <{{ tag }} class="st-tile {{ tone ? 'st-tile--' ~ tone }}" {% if href %}href="{{ href }}"{% endif %}>
+    <div class="st-tile__top">
+      {% if icon %}<span class="st-tile__icon" aria-hidden="true"><i class="fa fa-{{ icon }}"></i></span>{% endif %}
+      <span class="label">{{ label }}</span>
+    </div>
+    <div class="value {{ valueClass }}">{{ value }}</div>
+    {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}
+    {{ ui.trend(trend) }}
+  </{{ tag }}>
+{%- endmacro %}
+
+{# Column chart from App\Stats\ColumnChart, with hover and keyboard tooltips. #}
+{% macro column_chart(c, label) %}
+  <div class="st-chart"><div class="st-scroll">
+    <svg class="st-svg" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="{{ label }}">
+      {% for t in c.ticks %}
+        <line class="{{ loop.first ? 'base' : 'grid' }}" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/>
+        <text class="tick" x="{{ c.left - 6 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.value }}</text>
+      {% endfor %}
+      {% for col in c.columns %}
+        <g data-tip="{{ col.title }}" tabindex="0">
+          <title>{{ col.title }}</title>
+          <rect class="hit" x="{{ col.bandX }}" y="{{ c.top }}" width="{{ col.bandWidth }}" height="{{ c.baseline - c.top }}"/>
+          {% if col.height > 0 %}
+            {% set r = min(4, col.height) %}
+            <path class="col" d="M{{ col.x }},{{ c.baseline }} V{{ col.y + r }} Q{{ col.x }},{{ col.y }} {{ col.x + r }},{{ col.y }} H{{ col.x + col.width - r }} Q{{ col.x + col.width }},{{ col.y }} {{ col.x + col.width }},{{ col.y + r }} V{{ c.baseline }} Z"/>
+          {% endif %}
+          {% if col.showValue %}<text class="val" x="{{ col.center }}" y="{{ col.y - 6 }}" text-anchor="middle">{{ col.display }}</text>{% endif %}
+          {% if col.showLabel %}<text class="xlabel" x="{{ col.center }}" y="{{ c.baseline + 18 }}" text-anchor="middle">{{ col.label }}</text>{% endif %}
+        </g>
+      {% endfor %}
+    </svg>
+  </div></div>
+  {% if c.isEmpty %}<p class="st-note">Rien sur cette période.</p>{% endif %}
+  <details class="st-note">
+    <summary>Voir les valeurs</summary>
+    <table class="table st-table" style="margin-top: 8px">
+      <tbody>{% for col in c.columns|reverse %}<tr><td>{{ col.title }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+{%- endmacro %}
+
+{# Reports: filled / absent / missing as one 100 % bar with a legend. #}
+{% macro report_meter(summary) %}
+  {% set total = max(1, summary.sessions) %}
+  <div class="st-meter" role="img" aria-label="{{ summary.filled }} fiches remplies, {{ summary.absent }} absences, {{ summary.missing }} fiches manquantes">
+    {% if summary.filled %}<span class="st-seg-filled" style="width: {{ (summary.filled / total * 100)|round(1) }}%"></span>{% endif %}
+    {% if summary.absent %}<span class="st-seg-absent" style="width: {{ (summary.absent / total * 100)|round(1) }}%"></span>{% endif %}
+    {% if summary.missing %}<span class="st-seg-missing" style="width: {{ (summary.missing / total * 100)|round(1) }}%"></span>{% endif %}
+  </div>
+  <ul class="st-meter-legend">
+    <li class="is-filled"><strong>{{ summary.filled }}</strong><span>remplie{{ summary.filled > 1 ? 's' }}</span></li>
+    <li class="is-absent"><strong>{{ summary.absent }}</strong><span>absence{{ summary.absent > 1 ? 's' }} notée{{ summary.absent > 1 ? 's' }}</span></li>
+    <li class="is-missing"><strong>{{ summary.missing }}</strong><span>manquante{{ summary.missing > 1 ? 's' }}</span></li>
+  </ul>
+{%- endmacro %}
+
+{# Small bar inside a table cell, next to its value. #}
+{% macro inline_bar(value, max, display) %}
+  <span class="st-inline">{{ display }}<span class="st-inline__bar" aria-hidden="true"><span style="width: {{ max > 0 ? (value / max * 100)|round(1) : 0 }}%"></span></span></span>
+{%- endmacro %}

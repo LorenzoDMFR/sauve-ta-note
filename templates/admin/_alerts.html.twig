@@ -1,0 +1,49 @@
+{#
+  What needs an admin's attention. alerts: lateReports, absences, unanswered, withoutTutor.
+  query: filter parameters kept on the links.
+#}
+{% set count = alerts.lateReports|length + alerts.absences|length + alerts.unanswered|length + alerts.withoutTutor|length %}
+<section class="st-card st-alerts {{ count == 0 ? 'st-alerts--ok' }}" aria-labelledby="st-alerts-title">
+  <div class="st-card__head">
+    <h2 id="st-alerts-title">{{ count == 0 ? 'Rien à signaler' : 'À surveiller' }}</h2>
+    {% if count > 0 %}<span class="st-badge st-badge--missing">{{ count }} point{{ count > 1 ? 's' }}</span>{% endif %}
+  </div>
+  {% if count == 0 %}
+    <p class="sub" style="margin-bottom: 0">Les fiches sont à jour, aucune demande urgente sans réponse, toutes les matières ont un tuteur.</p>
+  {% else %}
+    <ul class="st-alert-list">
+      {% for a in alerts.lateReports %}
+        <li>
+          <span class="st-alert__icon" aria-hidden="true"><i class="fa fa-clipboard"></i></span>
+          <span class="st-alert__text"><strong>{{ a.user.fullName }}</strong> : {{ a.count }} fiche{{ a.count > 1 ? 's' }} en retard
+            <small>la plus ancienne date du {{ a.oldest|format_datetime(pattern: 'd MMMM', locale: 'fr') }}, rappels déjà envoyés</small></span>
+          <a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_person', {id: a.user.id}|merge(query|filter((v, k) => k != 'subject'))) }}">Voir</a>
+          <a class="st-btn st-btn--sm" href="mailto:{{ a.user.email }}?subject={{ 'Fiches de séance à remplir'|url_encode }}" title="Écrire à {{ a.user.firstName }}"><i class="fa fa-envelope"></i><span class="visually-hidden">Écrire</span></a>
+        </li>
+      {% endfor %}
+      {% for a in alerts.absences %}
+        <li>
+          <span class="st-alert__icon" aria-hidden="true"><i class="fa fa-user-clock"></i></span>
+          <span class="st-alert__text"><strong>{{ a.user.fullName }}</strong> : {{ a.count }} absences à des séances réservées
+            <small>la place était prise pour rien : un mot peut aider</small></span>
+          <a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_person', {id: a.user.id}|merge(query|filter((v, k) => k != 'subject'))) }}">Voir</a>
+        </li>
+      {% endfor %}
+      {% for r in alerts.unanswered %}
+        <li>
+          <span class="st-alert__icon st-alert__icon--info" aria-hidden="true"><i class="fa fa-hourglass-half"></i></span>
+          <span class="st-alert__text">Demande de <strong>{{ r.tutee.fullName }}</strong> à {{ r.tutor.fullName }} sans réponse
+            <small>{{ r.subject.name }} · {{ r.slot.startAt|format_datetime(pattern: 'EEEE d MMMM', locale: 'fr') }} à {{ r.slot.startAt|date('G\\hi') }} · elle expire 1 h avant</small></span>
+          <a class="st-btn st-btn--sm" href="mailto:{{ r.tutor.email }}?subject={{ ('Demande de tutorat de ' ~ r.tutee.firstName)|url_encode }}" title="Écrire à {{ r.tutor.firstName }}"><i class="fa fa-envelope"></i><span class="visually-hidden">Écrire</span></a>
+        </li>
+      {% endfor %}
+      {% if alerts.withoutTutor is not empty %}
+        <li>
+          <span class="st-alert__icon" aria-hidden="true"><i class="fa fa-user-plus"></i></span>
+          <span class="st-alert__text">Pas de tuteur disponible en <strong>{{ alerts.withoutTutor|join(', ') }}</strong>
+            <small>les élèves ne peuvent rien réserver dans {{ alerts.withoutTutor|length > 1 ? 'ces matières' : 'cette matière' }}</small></span>
+        </li>
+      {% endif %}
+    </ul>
+  {% endif %}
+</section>
