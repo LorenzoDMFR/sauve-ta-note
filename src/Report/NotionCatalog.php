@@ -22,10 +22,10 @@ final class NotionCatalog
     ) {
     }
 
-    /** Tutors of the subject and admins can edit its list. */
+    /** Tutors of the subject and the admins of its class can edit its list. */
     public function canManage(User $user, Subject $subject): bool
     {
-        return $user->isAdmin() || $user->teaches($subject);
+        return $user->teaches($subject) || $user->isAdminOf($subject->getSchoolClass());
     }
 
     /**

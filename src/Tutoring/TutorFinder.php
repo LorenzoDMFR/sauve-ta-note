@@ -17,8 +17,8 @@ final class TutorFinder
     }
 
     /**
-     * Tutors of the subject (or of any subject when null) who are active, not
-     * paused, not unavailable on the slot and not themselves tutees on it.
+     * Tutors of the slot's class, teaching the subject (or any subject when null),
+     * who are active, not paused, not unavailable on the slot and not themselves tutees on it.
      * Full tutors are kept (seatsLeft = 0) so the page can show "Complet".
      *
      * @return list<array{tutor: User, seatsLeft: int}>
@@ -29,6 +29,8 @@ final class TutorFinder
             ->select('DISTINCT u')
             ->from(User::class, 'u')
             ->join('u.tutorSubjects', 's')
+            ->andWhere('u.schoolClass = :class')
+            ->andWhere('s.schoolClass = :class')
             ->andWhere('u.isActive = true')
             ->andWhere('u.isPaused = false')
             ->andWhere('s.isActive = true')
@@ -38,6 +40,7 @@ final class TutorFinder
                 TutoringRequest::class,
             ))
             ->setParameter('slot', $slot)
+            ->setParameter('class', $slot->getSchoolClass())
             ->setParameter('active', RequestStatus::ACTIVE)
             ->orderBy('u.firstName', 'ASC')
             ->addOrderBy('u.lastName', 'ASC');

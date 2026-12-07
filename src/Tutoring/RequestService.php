@@ -50,6 +50,14 @@ final class RequestService
         if ($slot->isCancelled()) {
             throw new TutoringException('Ce créneau a été supprimé.');
         }
+        // Tutoring stays inside a class: the slot, the subject and both people belong to the same one.
+        $schoolClass = $slot->getSchoolClass();
+        if ($tutee->getSchoolClass() !== $schoolClass || $subject->getSchoolClass() !== $schoolClass || $tutor->getSchoolClass() !== $schoolClass) {
+            throw new TutoringException('Ce créneau n’est pas celui de ta classe.');
+        }
+        if ($schoolClass->isArchived()) {
+            throw new TutoringException('Cette classe est archivée.');
+        }
         if ($slot->getStartAt() <= $now->modify(sprintf('+%d hours', self::REQUEST_DEADLINE_HOURS))) {
             throw new TutoringException('Trop tard : on peut demander un créneau jusqu’à 2 h avant son début.');
         }

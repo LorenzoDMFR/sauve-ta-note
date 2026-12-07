@@ -2,6 +2,7 @@
 
 namespace App\Tutoring;
 
+use App\Entity\SchoolClass;
 use App\Entity\TutoringSlot;
 use App\Entity\User;
 use App\Mail\AppMailer;
@@ -11,7 +12,7 @@ use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
-/** Admin operations on tutoring slots. */
+/** Admin operations on tutoring slots, by the admins of the slot's class. */
 final class SlotManager
 {
     public function __construct(
@@ -23,9 +24,12 @@ final class SlotManager
     ) {
     }
 
-    public function create(User $admin, \DateTimeImmutable $start, \DateTimeImmutable $end, ?string $room, bool $fromEvent = false): TutoringSlot
+    public function create(User $admin, SchoolClass $schoolClass, \DateTimeImmutable $start, \DateTimeImmutable $end, ?string $room, bool $fromEvent = false): TutoringSlot
     {
-        $this->assertAdmin($admin);
+        $this->assertAdmin($admin, $schoolClass);
+        if ($schoolClass->isArchived()) {
+            throw new TutoringException('Cette classe est archivée : on ne peut plus y créer de créneau.');
+        }
         $start = $start->setTimezone(new \DateTimeZone('UTC'));
         $end = $end->setTimezone(new \DateTimeZone('UTC'));
 
@@ -41,11 +45,11 @@ final class SlotManager
         if ($minutes < TutoringSlot::MIN_MINUTES || $minutes > TutoringSlot::MAX_MINUTES) {
             throw new TutoringException('Un créneau dure entre 30 minutes et 3 heures.');
         }
-        if ($this->slots->existsOverlapping($start, $end)) {
+        if ($this->slots->existsOverlapping($schoolClass, $start, $end)) {
             throw new TutoringException('Ce créneau chevauche un autre créneau de tutorat.');
         }
 
-        $slot = (new TutoringSlot($start, $end, $room, $admin))->setFromEvent($fromEvent);
+        $slot = (new TutoringSlot($schoolClass, $start, $end, $room, $admin))->setFromEvent($fromEvent);
         $this->em->persist($slot);
         try {
             $this->em->flush();
@@ -62,7 +66,7 @@ final class SlotManager
 
     public function updateRoom(User $admin, TutoringSlot $slot, ?string $room): void
     {
-        $this->assertAdmin($admin);
+        $this->assertAdmin($admin, $slot->getSchoolClass());
         $oldRoom = $slot->getRoom();
         $slot->setRoom($room);
         $this->em->flush();
@@ -81,7 +85,7 @@ final class SlotManager
     /** Deletes the slot (soft delete) and cancels its active requests, with an email to each person. */
     public function cancel(User $admin, TutoringSlot $slot): int
     {
-        $this->assertAdmin($admin);
+        $this->assertAdmin($admin, $slot->getSchoolClass());
         if ($slot->isCancelled()) {
             return 0;
         }
@@ -106,15 +110,15 @@ final class SlotManager
 
     public function acknowledgeConflict(User $admin, TutoringSlot $slot): void
     {
-        $this->assertAdmin($admin);
+        $this->assertAdmin($admin, $slot->getSchoolClass());
         $slot->acknowledgeConflict();
         $this->em->flush();
     }
 
-    private function assertAdmin(User $user): void
+    private function assertAdmin(User $user, SchoolClass $schoolClass): void
     {
-        if (!$user->isAdmin() || !$user->isActive()) {
-            throw new TutoringException('Seuls les admins peuvent gérer les créneaux.');
+        if (!$user->isAdminOf($schoolClass) || !$user->isActive()) {
+            throw new TutoringException('Seuls les admins de la classe peuvent gérer ses créneaux.');
         }
     }
 }

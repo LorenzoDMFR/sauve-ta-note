@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Entity\SchoolClass;
 use App\Entity\Subject;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -14,9 +15,35 @@ class SubjectRepository extends ServiceEntityRepository
         parent::__construct($registry, Subject::class);
     }
 
-    /** @return list<Subject> */
-    public function findActive(): array
+    /** @return list<Subject> active subjects of the class, by name */
+    public function findActive(?SchoolClass $schoolClass): array
     {
-        return $this->findBy(['isActive' => true], ['name' => 'ASC']);
+        if (null === $schoolClass) {
+            return [];
+        }
+
+        return $this->findBy(['schoolClass' => $schoolClass, 'isActive' => true], ['name' => 'ASC']);
+    }
+
+    /**
+     * @param list<SchoolClass> $classes
+     *
+     * @return list<Subject> active subjects of these classes, by class then name
+     */
+    public function findActiveIn(array $classes): array
+    {
+        if ([] === $classes) {
+            return [];
+        }
+
+        return $this->createQueryBuilder('s')
+            ->join('s.schoolClass', 'c')->addSelect('c')
+            ->andWhere('s.schoolClass IN (:classes)')
+            ->andWhere('s.isActive = true')
+            ->setParameter('classes', $classes)
+            ->orderBy('c.name', 'ASC')
+            ->addOrderBy('s.name', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 }

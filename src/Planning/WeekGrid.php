@@ -5,6 +5,7 @@ namespace App\Planning;
 use App\Entity\CalendarEvent;
 use App\Entity\TutoringRequest;
 use App\Entity\TutoringSlot;
+use App\Entity\SchoolClass;
 use App\Entity\User;
 use App\Repository\CalendarEventRepository;
 use App\Repository\TutoringRequestRepository;
@@ -54,7 +55,7 @@ final class WeekGrid
         return $day->modify('monday this week')->setTime(0, 0);
     }
 
-    public function build(User $user, \DateTimeImmutable $monday, bool $adminMode): array
+    public function build(User $user, SchoolClass $schoolClass, \DateTimeImmutable $monday, bool $adminMode): array
     {
         $tz = new \DateTimeZone($this->appTimezone);
         $from = $monday->setTimezone(new \DateTimeZone('UTC'));
@@ -62,8 +63,8 @@ final class WeekGrid
         $now = $this->clock->now();
         $today = $now->setTimezone($tz)->format('Y-m-d');
 
-        $events = $this->events->findBetween($from, $to);
-        $slots = $this->slots->findActiveBetween($from, $to);
+        $events = $this->events->findBetween($schoolClass, $from, $to);
+        $slots = $this->slots->findActiveBetween($schoolClass, $from, $to);
         $mine = $this->indexMyRequests($user, $slots);
 
         $days = [];

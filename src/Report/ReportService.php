@@ -39,10 +39,10 @@ final class ReportService
         return $request->getTutor() === $user && $request->isPastSession($this->clock->now());
     }
 
-    /** The report is visible to its tutor, its tutee and the admins. */
+    /** The report is visible to its tutor, its tutee and the admins of the class. */
     public function canView(User $user, TutoringRequest $request): bool
     {
-        return $user->isAdmin() || $request->involves($user);
+        return $request->involves($user) || $user->isAdminOf($request->getSlot()->getSchoolClass());
     }
 
     /**
