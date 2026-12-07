@@ -1,0 +1,176 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Créneau du {{ slot.startAt|date('d/m') }}{% endblock %}
+{% block importmap %}{{ importmap(['app', 'notion-picker']) }}{% endblock %}
+{% block body %}
+  <a class="btn btn--icon" href="{{ path('app_planning', {week: slot.startAt|date('Y-m-d')}) }}" aria-label="Retour au planning">{{ ui.icon('left') }}</a>
+
+  <section class="card card--blue">
+    <span class="tiny muted" style="text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Créneau de tutorat</span>
+    <h1 style="font-size: 1.5rem">{{ slot.startAt|format_datetime(pattern: 'EEEE d MMMM', locale: 'fr')|capitalize }}</h1>
+    <span>{{ slot.startAt|date('G\\hi') }} – {{ slot.endAt|date('G\\hi') }}{{ slot.room ? ' · ' ~ slot.room }}</span>
+  </section>
+
+  {% if slot.hasConflict %}
+    <div class="card card--warning">
+      <strong>Attention : un cours tombe sur ce créneau</strong>
+      <span class="small">{{ slot.conflictNote }}{{ slot.conflictAcknowledged ? ' — les admins ont décidé de garder le créneau.' : ' — les admins sont prévenus.' }}</span>
+    </div>
+  {% endif %}
+
+  {# 1. I already asked a tutor on this slot #}
+  {% if myRequest %}
+    <section class="card">
+      <div class="row row--between"><h2>Ta demande</h2>{{ ui.status_badge(myRequest.status) }}</div>
+      <p><strong>{{ myRequest.subject.name }}</strong> avec {{ myRequest.tutor.fullName }}</p>
+      {% if myRequest.accepted %}
+        <p class="small">Lieu : {{ myRequest.effectivePlace ?? 'à voir avec ton tuteur' }} · Contact : <a href="mailto:{{ myRequest.tutor.email }}">{{ myRequest.tutor.email }}</a></p>
+      {% endif %}
+      {% if myRequest.notions is not empty %}{{ ui.notion_tags(myRequest.notions) }}{% endif %}
+      {% if myRequest.message %}<p class="quote">« {{ myRequest.message }} »</p>{% endif %}
+      {% if not isPast %}
+        <form method="post" action="{{ path('app_request_cancel', {id: myRequest.id}) }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token('request_' ~ myRequest.id) }}">
+          <button class="btn btn--secondary btn--sm" type="submit">{{ myRequest.accepted ? 'Annuler la séance' : 'Annuler la demande' }}</button>
+        </form>
+      {% endif %}
+    </section>
+
+  {# 2. I am a tutor with requests on this slot #}
+  {% elseif asTutor is not empty %}
+    <section class="card card--accent">
+      <h2>Tu es tuteur sur ce créneau</h2>
+      <ul class="list" style="margin: 0; padding: 0; list-style: none">
+        {% for r in asTutor %}
+          <li class="row row--between" style="align-items: flex-start">
+            <span class="stack" style="gap: 4px">
+              <span>{{ r.tutee.fullName }} · {{ r.subject.name }}</span>
+              {% if r.notions is not empty %}{{ ui.notion_tags(r.notions, 3) }}{% endif %}
+            </span>
+            {% if isPast and r.status.value in ['accepted', 'done'] %}
+              <a class="btn btn--secondary btn--sm" href="{{ path('app_report_show', {id: r.id}) }}">{{ ui.icon('clipboard') }}Fiche</a>
+            {% else %}
+              {{ ui.status_badge(r.status) }}
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if isPast %}
+        <a class="btn btn--sm" href="{{ path('app_reports') }}">Mes fiches de séance</a>
+      {% else %}
+        <a class="btn btn--sm" href="{{ path('app_requests') }}">Gérer mes demandes reçues</a>
+      {% endif %}
+    </section>
+
+  {# 3. Book a tutor #}
+  {% elseif isPast %}
+    <p class="empty">Ce créneau est passé.</p>
+  {% elseif not canBook %}
+    <p class="empty">Ce créneau commence dans moins de 2 h : il est trop tard pour envoyer une demande.</p>
+  {% else %}
+    <section class="stack">
+      <h2>Matière</h2>
+      <div class="chips">
+        {% for s in subjects %}
+          <a class="chip chip--solid" href="{{ path('app_slot', {id: slot.id, subject: s.id}) }}" {{ subject and subject.id == s.id ? 'aria-current="true"' }}>{{ s.name }}</a>
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if subject %}
+      {% set free = tutors|filter(r => r.seatsLeft > 0) %}
+      {% set chosenTutor = draft.tutor in free|map(r => r.tutor.id) ? draft.tutor : (free|first ? (free|first).tutor.id : null) %}
+      <form method="post" action="{{ path('app_slot_request', {id: slot.id}) }}" class="stack booking-form">
+        <h2>Tuteurs libres sur ce créneau</h2>
+        {% for row in tutors %}
+          {% set full = row.seatsLeft == 0 %}
+          <label class="tutor-option {{ full ? 'tutor-option--full' }}">
+            <input type="radio" name="tutor" value="{{ row.tutor.id }}" {{ full ? 'disabled' }} {{ row.tutor.id == chosenTutor ? 'checked' }} required>
+            <span class="avatar avatar--sm">{{ row.tutor.initials }}</span>
+            <span class="grow stack" style="gap: 2px">
+              <strong>{{ row.tutor.fullName }}</strong>
+              {% if row.tutor.bio %}<span class="muted small">{{ row.tutor.bio }}</span>{% endif %}
+            </span>
+            <span class="badge {{ full ? 'badge--muted' : 'badge--success' }}">{{ full ? 'Complet' : row.seatsLeft ~ (row.seatsLeft > 1 ? ' places' : ' place') }}</span>
+          </label>
+        {% else %}
+          <p class="empty">Pas encore de tuteur libre en {{ subject.name }} sur ce créneau. Parles-en autour de toi : s’inscrire comme tuteur prend 30 secondes, dans le profil.</p>
+        {% endfor %}
+
+        {% if free is not empty %}
+          <section class="card" aria-labelledby="booking-notions">
+            <div class="booking-notions__head">
+              <h2 id="booking-notions">Ce que tu veux travailler</h2>
+              {% if offered is not empty %}<span class="badge badge--info" data-notion-count>{{ draft.notions|length }} / {{ notionsMax }}</span>{% endif %}
+            </div>
+            {% if offered is not empty %}
+              <p class="small muted">Coche jusqu’à {{ notionsMax }} notions de la liste de {{ subject.name }}, tenue par ses tuteurs : ton tuteur saura quoi préparer.</p>
+              {% if offered|length > 8 %}
+                <div class="search-field">
+                  {{ ui.icon('search') }}
+                  <input class="input" type="search" placeholder="Chercher une notion" aria-label="Chercher une notion" data-notion-filter>
+                </div>
+              {% endif %}
+              <div class="chips notion-chips" data-notion-list data-notion-max="{{ notionsMax }}">
+                {% for n in offered %}
+                  <label class="chip" data-key="{{ n.normalizedKey }}">
+                    <input type="checkbox" name="notions[]" value="{{ n.id }}" {{ n.id in draft.notions ? 'checked' }}><span data-notion-name>{{ n.name }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+              <p class="small muted" data-filter-empty hidden>Aucune notion ne correspond : explique-la dans le message.</p>
+            {% else %}
+              <p class="small muted">Les tuteurs de {{ subject.name }} n’ont pas encore rempli leur liste de notions : explique dans le message ce qui te bloque.</p>
+            {% endif %}
+
+            <div class="field">
+              <label for="message">Ton message <span class="muted" data-message-label>{{ offered is empty ? 'obligatoire' : 'facultatif' }}</span></label>
+              <textarea class="textarea" id="message" name="message" maxlength="500" {{ offered is empty ? 'required' : 'data-message-fallback' }} placeholder="{{ offered is empty ? 'Ex. : je bloque sur les exercices du TD 3' : 'Ex. : exercices 2 et 4 du TD 3, je ne sais pas par où commencer' }}">{{ draft.message }}</textarea>
+              {% if offered is not empty %}<span class="help">Ta notion n’est pas dans la liste ? Écris-la ici.</span>{% endif %}
+            </div>
+          </section>
+
+          <input type="hidden" name="subject" value="{{ subject.id }}">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token('request_create') }}">
+          <button class="btn btn--block" type="submit">Envoyer la demande</button>
+          <p class="tiny muted" style="text-align: center">Le tuteur reçoit un mail et peut accepter ou refuser.</p>
+        {% endif %}
+      </form>
+    {% else %}
+      <p class="muted small">Choisis d’abord une matière.</p>
+    {% endif %}
+  {% endif %}
+
+  {# A tutor can say "not available on this slot" #}
+  {% if app.user.tutor and not isPast and not myRequest %}
+    <form method="post" action="{{ path('app_slot_unavailable', {id: slot.id}) }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('unavailable') }}">
+      <button class="btn btn--ghost btn--sm" type="submit">{{ app.user.unavailableOn(slot) ? 'Je suis de nouveau disponible comme tuteur ici' : 'Je ne suis pas disponible comme tuteur sur ce créneau' }}</button>
+    </form>
+  {% endif %}
+
+  {# Admin tools for this slot #}
+  {% if is_granted('ROLE_ADMIN') %}
+    <section class="card">
+      <h2>Admin</h2>
+      <form method="post" action="{{ path('app_slot_room', {id: slot.id}) }}" class="row">
+        <input class="input grow" name="room" value="{{ slot.room }}" maxlength="80" aria-label="Salle" placeholder="Salle">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('slot_admin') }}">
+        <button class="btn btn--secondary btn--sm" type="submit">Changer la salle</button>
+      </form>
+      <div class="row row--wrap">
+        {% if slot.hasOpenConflict %}
+          <form method="post" action="{{ path('app_slot_keep', {id: slot.id}) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('slot_admin') }}">
+            <button class="btn btn--secondary btn--sm" type="submit">Garder malgré le cours</button>
+          </form>
+        {% endif %}
+        <form method="post" action="{{ path('app_slot_cancel', {id: slot.id}) }}" data-confirm="Supprimer ce créneau ? Les demandes seront annulées et les personnes prévenues par mail.">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token('slot_admin') }}">
+          <button class="btn btn--danger btn--sm" type="submit">Supprimer le créneau</button>
+        </form>
+      </div>
+      <p class="tiny muted">Pour changer l’heure : supprime le créneau et recrée-le dans le planning (mode admin).</p>
+    </section>
+  {% endif %}
+{% endblock %}
