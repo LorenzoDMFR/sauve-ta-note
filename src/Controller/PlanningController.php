@@ -4,6 +4,8 @@ namespace App\Controller;
 
 use App\Entity\TutoringSlot;
 use App\Entity\User;
+use App\Repository\SchoolClassRepository;
+use App\School\ClassContext;
 use App\Planning\WeekGrid;
 use App\Tutoring\SlotManager;
 use App\Tutoring\TutoringException;
@@ -21,13 +23,17 @@ final class PlanningController extends AbstractController
     }
 
     #[Route('/planning', name: 'app_planning', methods: ['GET'])]
-    public function week(#[CurrentUser] User $user, Request $request, WeekGrid $grid): Response
+    public function week(#[CurrentUser] User $user, Request $request, WeekGrid $grid, ClassContext $context): Response
     {
-        $adminMode = $request->query->getBoolean('admin') && $this->isGranted('ROLE_ADMIN');
+        $schoolClass = $context->current();
+        $canAdmin = $user->isAdminOf($schoolClass) && !$schoolClass->isArchived();
+        $adminMode = $request->query->getBoolean('admin') && $canAdmin;
         $monday = $grid->mondayOf($request->query->get('week'));
 
         return $this->render('planning/week.html.twig', [
-            'week' => $grid->build($user, $monday, $adminMode),
+            'week' => $grid->build($user, $schoolClass, $monday, $adminMode),
+            'schoolClass' => $schoolClass,
+            'canAdmin' => $canAdmin,
             'adminMode' => $adminMode,
             'pxPerHour' => WeekGrid::PX_PER_HOUR,
             'startHour' => WeekGrid::START_HOUR,
@@ -35,8 +41,8 @@ final class PlanningController extends AbstractController
     }
 
     #[Route('/admin-slots/new', name: 'app_slot_create', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
-    public function create(#[CurrentUser] User $user, Request $request, SlotManager $slots): Response
+    #[IsGranted('ROLE_CLASS_ADMIN')]
+    public function create(#[CurrentUser] User $user, Request $request, SlotManager $slots, SchoolClassRepository $classes): Response
     {
         $week = (string) $request->request->get('week');
         if (!$this->isCsrfTokenValid('slot_admin', (string) $request->request->get('_csrf_token'))) {
@@ -53,7 +59,12 @@ final class PlanningController extends AbstractController
             if (false === $start || false === $end) {
                 throw new TutoringException('Heures invalides.');
             }
-            $slots->create($user, $start, $end, (string) $request->request->get('room'), $request->request->getBoolean('from_event'));
+            // The class is in the form: the admin may have switched class in another tab meanwhile.
+            $schoolClass = $classes->find($request->request->getInt('class'));
+            if (null === $schoolClass) {
+                throw new TutoringException('Classe inconnue.');
+            }
+            $slots->create($user, $schoolClass, $start, $end, (string) $request->request->get('room'), $request->request->getBoolean('from_event'));
             $this->addFlash('success', 'Créneau créé : toute la classe le voit en bleu.');
         } catch (TutoringException $e) {
             $this->addFlash('error', $e->getMessage());
@@ -63,7 +74,7 @@ final class PlanningController extends AbstractController
     }
 
     #[Route('/admin-slots/{id}/room', name: 'app_slot_room', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('ROLE_CLASS_ADMIN')]
     public function room(#[CurrentUser] User $user, TutoringSlot $slot, Request $request, SlotManager $slots): Response
     {
         if ($this->isCsrfTokenValid('slot_admin', (string) $request->request->get('_csrf_token'))) {
@@ -75,7 +86,7 @@ final class PlanningController extends AbstractController
     }
 
     #[Route('/admin-slots/{id}/cancel', name: 'app_slot_cancel', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('ROLE_CLASS_ADMIN')]
     public function cancel(#[CurrentUser] User $user, TutoringSlot $slot, Request $request, SlotManager $slots): Response
     {
         if ($this->isCsrfTokenValid('slot_admin', (string) $request->request->get('_csrf_token'))) {
@@ -89,7 +100,7 @@ final class PlanningController extends AbstractController
     }
 
     #[Route('/admin-slots/{id}/keep', name: 'app_slot_keep', methods: ['POST'])]
-    #[IsGranted('ROLE_ADMIN')]
+    #[IsGranted('ROLE_CLASS_ADMIN')]
     public function keep(#[CurrentUser] User $user, TutoringSlot $slot, Request $request, SlotManager $slots): Response
     {
         if ($this->isCsrfTokenValid('slot_admin', (string) $request->request->get('_csrf_token'))) {

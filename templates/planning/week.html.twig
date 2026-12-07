@@ -6,8 +6,8 @@
   {% set weekParam = week.monday|date('Y-m-d') %}
   <div class="page-head">
     <div class="row row--between row--wrap">
-      <h1>{{ adminMode ? 'Planning · mode admin' : 'Planning de la classe' }}</h1>
-      {% if is_granted('ROLE_ADMIN') %}
+      <h1>{{ adminMode ? 'Planning · mode admin' : 'Planning ' ~ schoolClass.name }}</h1>
+      {% if canAdmin %}
         <a class="btn btn--sm {{ adminMode ? '' : 'btn--secondary' }}" href="{{ path('app_planning', adminMode ? {week: weekParam} : {week: weekParam, admin: 1}) }}">
           {{ adminMode ? 'Quitter le mode admin' : 'Mode admin' }}</a>
       {% endif %}
@@ -88,6 +88,7 @@
       <p class="errors" id="slot-warning" hidden></p>
       <input type="hidden" name="week" value="{{ weekParam }}">
       <input type="hidden" name="from_event" id="slot-from-event" value="0">
+      <input type="hidden" name="class" value="{{ schoolClass.id }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token('slot_admin') }}">
       <button class="btn btn--block" type="submit">{{ ui.icon('plus') }}Créer le créneau</button>
     </form>
@@ -105,7 +106,7 @@
         <span class="badge {{ s.state == 'open' ? 'badge--info' : (s.state == 'mine' ? 'badge--muted' : 'badge--warning') }}">{{ s.state == 'open' ? (s.isPast ? 'Passé' : 'Réserver') : (s.state == 'mine' ? 'Voir' : 'Répondre') }}</span>
       </a>
     {% else %}
-      <p class="empty">Aucun créneau de tutorat cette semaine.{% if is_granted('ROLE_ADMIN') and not adminMode %} Passe en mode admin pour en créer.{% endif %}</p>
+      <p class="empty">Aucun créneau de tutorat cette semaine.{% if canAdmin and not adminMode %} Passe en mode admin pour en créer.{% endif %}</p>
     {% endfor %}
   </section>
 {% endblock %}

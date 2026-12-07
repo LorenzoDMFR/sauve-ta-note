@@ -66,7 +66,7 @@
     {% endfor %}
   </div>
 
-  {% if app.user.tutor or is_granted('ROLE_ADMIN') %}
+  {% if app.user.tutor or is_granted('ROLE_CLASS_ADMIN') %}
     <a class="btn btn--secondary btn--block" href="{{ path('app_notions') }}">{{ ui.icon('tag') }}Les listes de notions de mes matières</a>
   {% endif %}
 {% endblock %}

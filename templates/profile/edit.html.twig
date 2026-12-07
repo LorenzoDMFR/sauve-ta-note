@@ -62,7 +62,7 @@
   </form>
 
   <section class="stack" style="gap: 4px">
-    {% if is_granted('ROLE_ADMIN') %}
+    {% if is_granted('ROLE_CLASS_ADMIN') %}
       <a class="btn btn--ghost" style="justify-content: flex-start" href="{{ path('admin') }}">Espace admin</a>
       <a class="btn btn--ghost" style="justify-content: flex-start" href="{{ path('app_planning', {admin: 1}) }}">Créer des créneaux de tutorat</a>
     {% endif %}

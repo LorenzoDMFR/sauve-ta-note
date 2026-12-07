@@ -11,6 +11,7 @@ use App\Report\ReportException;
 use App\Report\SimilarNotionsException;
 use App\Repository\NotionRepository;
 use App\Repository\SubjectRepository;
+use App\School\ClassContext;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,12 +29,17 @@ final class NotionController extends AbstractController
         SubjectRepository $subjects,
         NotionRepository $notions,
         NotionCatalog $catalog,
+        ClassContext $context,
     ): Response {
-        $taught = array_values(array_filter($user->getTutorSubjects()->toArray(), static fn (Subject $s): bool => $s->isActive()));
-        // Admins see every subject, the ones they teach first.
+        $schoolClass = $context->current();
+        $taught = array_values(array_filter(
+            $user->getTutorSubjects()->toArray(),
+            static fn (Subject $s): bool => $s->isActive() && $s->getSchoolClass() === $schoolClass,
+        ));
+        // Admins of the class see every subject of the class, the ones they teach first.
         $mine = $taught;
-        if ($user->isAdmin()) {
-            foreach ($subjects->findActive() as $other) {
+        if ($user->isAdminOf($schoolClass)) {
+            foreach ($subjects->findActive($schoolClass) as $other) {
                 if (!in_array($other, $mine, true)) {
                     $mine[] = $other;
                 }

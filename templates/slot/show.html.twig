@@ -65,6 +65,8 @@
   {# 3. Book a tutor #}
   {% elseif isPast %}
     <p class="empty">Ce créneau est passé.</p>
+  {% elseif not isMember %}
+    <p class="empty">Tu regardes ce créneau en tant qu’admin : seuls les élèves de {{ slot.schoolClass.label }} peuvent y réserver un tuteur.</p>
   {% elseif not canBook %}
     <p class="empty">Ce créneau commence dans moins de 2 h : il est trop tard pour envoyer une demande.</p>
   {% else %}
@@ -142,7 +144,7 @@
   {% endif %}
 
   {# A tutor can say "not available on this slot" #}
-  {% if app.user.tutor and not isPast and not myRequest %}
+  {% if app.user.tutor and isMember and not isPast and not myRequest %}
     <form method="post" action="{{ path('app_slot_unavailable', {id: slot.id}) }}">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token('unavailable') }}">
       <button class="btn btn--ghost btn--sm" type="submit">{{ app.user.unavailableOn(slot) ? 'Je suis de nouveau disponible comme tuteur ici' : 'Je ne suis pas disponible comme tuteur sur ce créneau' }}</button>
@@ -150,7 +152,7 @@
   {% endif %}
 
   {# Admin tools for this slot #}
-  {% if is_granted('ROLE_ADMIN') %}
+  {% if app.user.adminOf(slot.schoolClass) %}
     <section class="card">
       <h2>Admin</h2>
       <form method="post" action="{{ path('app_slot_room', {id: slot.id}) }}" class="row">

@@ -17,6 +17,7 @@ use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
@@ -34,6 +35,10 @@ final class SlotController extends AbstractController
         NotionRepository $notions,
         ClockInterface $clock,
     ): Response {
+        // A slot belongs to a class: other classes do not even know it exists.
+        if (!$user->canSee($slot->getSchoolClass())) {
+            throw new NotFoundHttpException();
+        }
         if ($slot->isCancelled()) {
             $this->addFlash('error', 'Ce créneau a été supprimé.');
 
@@ -41,7 +46,9 @@ final class SlotController extends AbstractController
         }
 
         $now = $clock->now();
-        $activeSubjects = $subjects->findActive();
+        $activeSubjects = $subjects->findActive($slot->getSchoolClass());
+        // Only members of the class book, and never in an archived class (admins of other classes only look).
+        $isMember = $user->getSchoolClass() === $slot->getSchoolClass() && !$slot->getSchoolClass()->isArchived();
         $subject = null;
         foreach ($activeSubjects as $candidate) {
             if ($candidate->getId() === $request->query->getInt('subject')) {
@@ -66,7 +73,8 @@ final class SlotController extends AbstractController
             'offered' => null !== $subject ? $notions->findActiveBySubject($subject) : [],
             'draft' => $draft + ['tutor' => null, 'message' => '', 'notions' => []],
             'notionsMax' => TutoringRequest::NOTIONS_MAX,
-            'canBook' => $slot->getStartAt() > $deadline,
+            'canBook' => $isMember && $slot->getStartAt() > $deadline,
+            'isMember' => $isMember,
             'isPast' => $slot->hasStarted($now),
         ]);
     }
@@ -128,6 +136,9 @@ final class SlotController extends AbstractController
     #[Route('/slots/{id}/unavailable', name: 'app_slot_unavailable', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function toggleUnavailable(#[CurrentUser] User $user, TutoringSlot $slot, Request $request, EntityManagerInterface $em): Response
     {
+        if ($user->getSchoolClass() !== $slot->getSchoolClass()) {
+            throw new NotFoundHttpException();
+        }
         if ($this->isCsrfTokenValid('unavailable', (string) $request->request->get('_csrf_token'))) {
             $now = $user->toggleUnavailable($slot);
             $em->flush();

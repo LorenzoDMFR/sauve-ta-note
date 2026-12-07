@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\School\ClassContext;
 use App\Repository\TutoringRequestRepository;
 use App\Repository\TutoringSlotRepository;
 use Psr\Clock\ClockInterface;
@@ -14,7 +15,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class DashboardController extends AbstractController
 {
     #[Route('/dashboard', name: 'app_dashboard', methods: ['GET'])]
-    public function index(#[CurrentUser] User $user, TutoringRequestRepository $requests, TutoringSlotRepository $slots, ClockInterface $clock): Response
+    public function index(#[CurrentUser] User $user, TutoringRequestRepository $requests, TutoringSlotRepository $slots, ClassContext $context, ClockInterface $clock): Response
     {
         $now = $clock->now();
         $received = array_values(array_filter(
@@ -31,7 +32,7 @@ final class DashboardController extends AbstractController
             'received' => array_slice($received, 0, 3),
             'receivedCount' => count($received),
             'sent' => $sent,
-            'nextSlot' => $slots->findNextOpen($now),
+            'nextSlot' => $slots->findNextOpen($context->current(), $now),
         ]);
     }
 }

@@ -21,7 +21,8 @@ final class ProfileController extends AbstractController
     #[Route('/profile', name: 'app_profile', methods: ['GET', 'POST'])]
     public function edit(#[CurrentUser] User $user, Request $request, SubjectRepository $subjects, EntityManagerInterface $em, ValidatorInterface $validator): Response
     {
-        $allSubjects = $subjects->findActive();
+        // A student teaches in their own class only.
+        $allSubjects = $subjects->findActive($user->getSchoolClass());
         $errors = [];
 
         if ($request->isMethod('POST')) {

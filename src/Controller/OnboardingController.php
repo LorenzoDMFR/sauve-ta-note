@@ -17,7 +17,7 @@ final class OnboardingController extends AbstractController
     #[Route('/welcome', name: 'app_onboarding', methods: ['GET', 'POST'])]
     public function welcome(#[CurrentUser] User $user, Request $request, SubjectRepository $subjects, EntityManagerInterface $em, ValidatorInterface $validator): Response
     {
-        $allSubjects = $subjects->findActive();
+        $allSubjects = $subjects->findActive($user->getSchoolClass());
         $errors = [];
 
         if ($request->isMethod('POST')) {
