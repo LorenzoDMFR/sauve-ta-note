@@ -5,6 +5,7 @@ namespace App\Security;
 use App\Auth\EmailPolicy;
 use App\Auth\LoginCodeManager;
 use App\Entity\User;
+use App\Repository\AllowedEmailRepository;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -42,6 +43,7 @@ final class EmailCodeAuthenticator extends AbstractAuthenticator implements Auth
         private readonly LoginCodeManager $codes,
         private readonly EmailPolicy $policy,
         private readonly UserRepository $users,
+        private readonly AllowedEmailRepository $allowedEmails,
         private readonly EntityManagerInterface $em,
         private readonly UrlGeneratorInterface $urls,
     ) {
@@ -89,8 +91,15 @@ final class EmailCodeAuthenticator extends AbstractAuthenticator implements Auth
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response
     {
         $user = $token->getUser();
-        if ($user instanceof User && null === $user->getId()) {
-            $this->em->persist($user);
+        if ($user instanceof User) {
+            // The class list decides the class: a student moved to a new class (new school year) follows it.
+            $listed = $this->allowedEmails->findOneByEmail($user->getEmail());
+            if (null !== $listed && $listed->getSchoolClass() !== $user->getSchoolClass()) {
+                $user->moveToClass($listed->getSchoolClass());
+            }
+            if (null === $user->getId()) {
+                $this->em->persist($user);
+            }
             $this->em->flush();
         }
         $request->getSession()->remove(self::SESSION_EMAIL);

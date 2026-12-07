@@ -14,8 +14,13 @@ class AllowedEmailRepository extends ServiceEntityRepository
         parent::__construct($registry, AllowedEmail::class);
     }
 
+    public function findOneByEmail(string $email): ?AllowedEmail
+    {
+        return $this->findOneBy(['email' => mb_strtolower(trim($email))]);
+    }
+
     public function contains(string $email): bool
     {
-        return null !== $this->findOneBy(['email' => mb_strtolower(trim($email))]);
+        return null !== $this->findOneByEmail($email);
     }
 }
