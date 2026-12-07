@@ -2,20 +2,13 @@
 
 namespace App\Entity;
 
-use App\Repository\SyncStatusRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
-/** A single row that remembers how the last timetable syncs went. */
-#[ORM\Entity(repositoryClass: SyncStatusRepository::class)]
-class SyncStatus
+/** How the last timetable syncs of a class went (stored in the class row, columns sync_*). */
+#[ORM\Embeddable]
+class SyncState
 {
-    public const ID = 1;
-
-    #[ORM\Id]
-    #[ORM\Column]
-    private int $id = self::ID;
-
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastAttemptAt = null;
 
@@ -25,16 +18,11 @@ class SyncStatus
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $lastError = null;
 
-    #[ORM\Column]
+    #[ORM\Column(options: ['default' => 0])]
     private int $failedAttempts = 0;
 
-    #[ORM\Column]
+    #[ORM\Column(options: ['default' => 0])]
     private int $eventCount = 0;
-
-    public function getId(): int
-    {
-        return $this->id;
-    }
 
     public function getLastAttemptAt(): ?\DateTimeImmutable
     {
