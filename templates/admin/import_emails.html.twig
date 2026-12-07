@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% block title %}Importer des adresses{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block body %}
+  <a class="small" href="{{ path('admin') }}">← Espace admin</a>
+  <div class="page-head">
+    <h1>Liste de la classe</h1>
+    <p class="muted">Colle les adresses des membres de la classe, une par ligne (ou séparées par des virgules). Seules les adresses …@{{ domain }} sont gardées.</p>
+  </div>
+  {% if report %}
+    <div class="card report">
+      <p><strong>{{ report.added|length }}</strong> ajoutée(s), {{ report.already|length }} déjà présente(s), {{ report.invalid|length }} refusée(s).</p>
+      {% if report.invalid %}<p class="small muted">Refusées : {{ report.invalid|join(', ') }}</p>{% endif %}
+    </div>
+  {% endif %}
+  <form method="post" class="stack">
+    <div class="field">
+      <label for="emails">Adresses</label>
+      <textarea class="textarea" id="emails" name="emails" rows="10" placeholder="prenom.nom@{{ domain }}"></textarea>
+    </div>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('import_emails') }}">
+    <button class="btn btn--block" type="submit">Ajouter à la liste</button>
+  </form>
+{% endblock %}
