@@ -1,0 +1,24 @@
+{% extends 'base.html.twig' %}
+{% block title %}Demandes{% endblock %}
+{% block body %}
+  <div class="page-head"><h1>Demandes</h1></div>
+  <nav class="tabs" aria-label="Type de demandes">
+    <a href="{{ path('app_requests') }}" {{ tab == 'received' ? 'aria-current="page"' }}>Reçues{{ pendingCount ? ' · ' ~ pendingCount }}</a>
+    <a href="{{ path('app_requests', {tab: 'sent'}) }}" {{ tab == 'sent' ? 'aria-current="page"' }}>Envoyées</a>
+  </nav>
+
+  {% set list = tab == 'received' ? received : sent %}
+  <div class="list">
+    {% for r in list %}
+      {% include 'request/_card.html.twig' with {r: r, side: tab} %}
+    {% else %}
+      <p class="empty">
+        {% if tab == 'received' %}
+          {{ app.user.tutor ? 'Aucune demande reçue pour l’instant.' : 'Tu n’es tuteur dans aucune matière. Coche des matières dans ton profil pour recevoir des demandes.' }}
+        {% else %}
+          Tu n’as encore rien demandé. Ouvre le <a href="{{ path('app_planning') }}">planning</a> et choisis un créneau en bleu.
+        {% endif %}
+      </p>
+    {% endfor %}
+  </div>
+{% endblock %}

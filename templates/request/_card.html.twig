@@ -1,0 +1,52 @@
+{% import '_macros.html.twig' as ui %}
+{# One request card. "side" = received (I am the tutor) or sent (I am the tutee). #}
+{% set other = side == 'received' ? r.tutee : r.tutor %}
+{% set started = r.slot.startAt <= now %}
+<article class="card {{ side == 'received' and r.pending and not started ? 'card--accent' }}">
+  <div class="row row--between" style="align-items: flex-start">
+    <div class="row">
+      <span class="avatar avatar--sm">{{ other.initials }}</span>
+      <div class="stack" style="gap: 0">
+        <strong>{{ other.fullName }}</strong>
+        <span class="muted small">{{ r.subject.name }}</span>
+      </div>
+    </div>
+    {{ ui.status_badge(r.status) }}
+  </div>
+  <a class="small" href="{{ path('app_slot', {id: r.slot.id}) }}">{{ ui.slot_when(r.slot) }}{{ r.effectivePlace ? ' · ' ~ r.effectivePlace }}</a>
+  {% if r.notions is not empty %}
+    <div class="asked">
+      <span class="asked__label">{{ side == 'received' ? (r.active ? 'Veut travailler' : 'Avait demandé') : 'Notions demandées' }}</span>
+      {{ ui.notion_tags(r.notions) }}
+    </div>
+  {% endif %}
+  {% if r.message %}<p class="quote">« {{ r.message }} »</p>{% endif %}
+  {% if r.reason %}<p class="small muted">Motif : {{ r.reason }}</p>{% endif %}
+  {% if r.accepted %}<p class="small">Contact : <a href="mailto:{{ other.email }}">{{ other.email }}</a></p>{% endif %}
+  {% if r.status.value in ['accepted', 'done'] and r.slot.endAt <= now and not r.slot.cancelled %}
+    <a class="btn btn--secondary btn--sm" style="align-self: flex-start" href="{{ path('app_report_show', {id: r.id}) }}">{{ ui.icon('clipboard') }}Fiche de séance</a>
+  {% endif %}
+
+  {% if not started %}
+    {% if side == 'received' and r.pending %}
+      <form method="post" action="{{ path('app_request_accept', {id: r.id}) }}" class="stack">
+        <div class="field">
+          <label for="place-{{ r.id }}">Autre lieu <span class="muted">(facultatif)</span></label>
+          <input class="input" id="place-{{ r.id }}" name="place" maxlength="120" placeholder="{{ r.slot.room ?? 'Salle, ou lien Teams' }}">
+        </div>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('request_' ~ r.id) }}">
+        <button class="btn btn--block" type="submit">Accepter</button>
+      </form>
+      <form method="post" action="{{ path('app_request_decline', {id: r.id}) }}" class="row">
+        <input class="input grow" name="reason" maxlength="200" placeholder="Motif (facultatif)" aria-label="Motif du refus">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('request_' ~ r.id) }}">
+        <button class="btn btn--secondary" type="submit">Refuser</button>
+      </form>
+    {% elseif r.active and (side == 'sent' or r.accepted) %}
+      <form method="post" action="{{ path('app_request_cancel', {id: r.id}) }}" data-confirm="Annuler ? L’autre personne recevra un mail.">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('request_' ~ r.id) }}">
+        <button class="btn btn--secondary btn--sm" type="submit">{{ r.accepted ? 'Annuler la séance' : 'Annuler la demande' }}</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</article>
