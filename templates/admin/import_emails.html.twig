@@ -4,21 +4,33 @@
 {% block body %}
   <a class="small" href="{{ path('admin') }}">← Espace admin</a>
   <div class="page-head">
-    <h1>Liste de la classe</h1>
-    <p class="muted">Colle les adresses des membres de la classe, une par ligne (ou séparées par des virgules). Seules les adresses …@{{ domain }} sont gardées.</p>
+    <h1>Liste d’une classe</h1>
+    <p class="muted">Colle les adresses des membres de la classe, une par ligne (ou séparées par des virgules). Seules les adresses …@{{ domain }} sont gardées. L’adresse décide de la classe de l’étudiant.</p>
   </div>
   {% if report %}
     <div class="card report">
-      <p><strong>{{ report.added|length }}</strong> ajoutée(s), {{ report.already|length }} déjà présente(s), {{ report.invalid|length }} refusée(s).</p>
+      <p><strong>{{ report.added|length }}</strong> ajoutée(s), <strong>{{ report.moved|length }}</strong> déplacée(s) depuis une autre classe, {{ report.already|length }} déjà présente(s), {{ report.invalid|length }} refusée(s).</p>
+      {% if report.moved %}<p class="small muted">Déplacées (avec leur compte) : {{ report.moved|join(', ') }}</p>{% endif %}
+      {% if report.elsewhere %}<p class="small" style="color: var(--warning)">Déjà dans une autre classe de cette année, non déplacées (un admin école peut le faire) : {{ report.elsewhere|join(', ') }}</p>{% endif %}
       {% if report.invalid %}<p class="small muted">Refusées : {{ report.invalid|join(', ') }}</p>{% endif %}
     </div>
   {% endif %}
-  <form method="post" class="stack">
-    <div class="field">
-      <label for="emails">Adresses</label>
-      <textarea class="textarea" id="emails" name="emails" rows="10" placeholder="prenom.nom@{{ domain }}"></textarea>
-    </div>
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token('import_emails') }}">
-    <button class="btn btn--block" type="submit">Ajouter à la liste</button>
-  </form>
+  {% if classes is empty %}
+    <p class="empty">Aucune classe à gérer pour l’instant.</p>
+  {% else %}
+    <form method="post" class="stack">
+      <div class="field">
+        <label for="class">Classe</label>
+        <select class="select" id="class" name="class">
+          {% for c in classes %}<option value="{{ c.id }}" {{ target and target.id == c.id ? 'selected' }}>{{ c.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="emails">Adresses</label>
+        <textarea class="textarea" id="emails" name="emails" rows="10" placeholder="prenom.nom@{{ domain }}"></textarea>
+      </div>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('import_emails') }}">
+      <button class="btn btn--block" type="submit">Ajouter à la liste</button>
+    </form>
+  {% endif %}
 {% endblock %}
