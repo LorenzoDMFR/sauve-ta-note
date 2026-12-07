@@ -1,0 +1,30 @@
+{% extends 'base.html.twig' %}
+{% block title %}Mentions légales{% endblock %}
+{% block page_class %}page--narrow {{ app.user ? '' : 'page--public' }}{% endblock %}
+{% block body %}
+  <div class="page-head"><h1>Mentions légales</h1><p class="muted small">Dernière mise à jour : 25 novembre 2026</p></div>
+  <section class="card">
+    <h2>Éditeur du site</h2>
+    <p class="small">Le site <strong>Sauve Ta Note</strong> (sauvetanote.alwaysdata.net) est édité à titre non professionnel par <strong>Lorenzo DE MACEDO</strong>, étudiant.<br>
+      Contact : <a href="mailto:lorenzo.de-macedo@isen-ouest.yncrea.fr">lorenzo.de-macedo@isen-ouest.yncrea.fr</a></p>
+    <p class="small">Directeur de la publication : Lorenzo DE MACEDO.</p>
+  </section>
+  <section class="card">
+    <h2>Hébergeur</h2>
+    <p class="small">ALWAYSDATA, SARL au capital de 200 000 €, immatriculée au RCS de Paris sous le numéro 492 893 490.<br>
+      Siège social : 91 rue du Faubourg Saint-Honoré, 75008 Paris, France.<br>
+      Téléphone : +33 1 84 16 23 40 — <a href="https://www.alwaysdata.com/fr/">alwaysdata.com</a></p>
+  </section>
+  <section class="card">
+    <h2>Indépendance</h2>
+    <p class="small">Sauve Ta Note est un projet étudiant indépendant. Il n’est ni édité, ni validé, ni soutenu officiellement par l’ISEN ou Yncréa. Le nom de l’école est cité uniquement pour indiquer à qui le site s’adresse.</p>
+  </section>
+  <section class="card">
+    <h2>Propriété intellectuelle</h2>
+    <p class="small">Le code, les textes et le graphisme du site sont la propriété de leur auteur. Les contenus écrits par les utilisateurs (messages des demandes) restent la propriété de leurs auteurs.</p>
+  </section>
+  <section class="card">
+    <h2>Voir aussi</h2>
+    <p class="small"><a href="{{ path('app_terms') }}">Conditions d’utilisation</a> · <a href="{{ path('app_privacy') }}">Confidentialité et données personnelles</a></p>
+  </section>
+{% endblock %}

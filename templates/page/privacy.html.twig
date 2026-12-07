@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+{% block title %}Confidentialité{% endblock %}
+{% block page_class %}page--narrow {{ app.user ? '' : 'page--public' }}{% endblock %}
+{% block body %}
+  <div class="page-head"><h1>Confidentialité et données personnelles</h1><p class="muted small">Dernière mise à jour : 1er décembre 2026</p></div>
+  <section class="card">
+    <h2>Responsable du traitement</h2>
+    <p class="small"><strong>Lorenzo DE MACEDO</strong>, étudiant, éditeur du site Sauve Ta Note (projet étudiant indépendant, non affilié à l’ISEN).<br>
+      Contact : <a href="mailto:lorenzo.de-macedo@isen-ouest.yncrea.fr">lorenzo.de-macedo@isen-ouest.yncrea.fr</a></p>
+  </section>
+  <section class="card">
+    <h2>Pourquoi ces données ?</h2>
+    <p class="small">Uniquement pour organiser le tutorat entre étudiants de la classe : savoir qui peut aider dans quelle matière, transmettre les demandes de tutorat, prévenir les personnes concernées par mail, et suivre les séances grâce aux fiches remplies par les tuteurs.</p>
+    <p class="small">Base légale : l’exécution du service que tu demandes en créant ton compte (article 6.1.b du RGPD), et l’intérêt légitime de suivre le tutorat et d’assurer la sécurité du site (article 6.1.f).</p>
+  </section>
+  <section class="card">
+    <h2>Quelles données ?</h2>
+    <ul class="small" style="margin: 0; padding-left: 18px">
+      <li>Ton adresse ISEN, ton prénom et ton nom.</li>
+      <li>Les matières où tu es tuteur et tes réglages (places, pause, mails, présentation).</li>
+      <li>Tes demandes de tutorat : les <strong>notions</strong> que tu coches en réservant et ton message. Le message est visible <strong>seulement par toi et le tuteur concerné</strong>, pas par les admins. Les notions cochées sont visibles par le tuteur et par les admins, qui s’en servent pour voir ce sur quoi la classe a besoin d’aide.</li>
+      <li>Les <strong>fiches de séance</strong> : après chaque séance, le tuteur note la présence de l’élève, la durée, les notions vues et, s’il le veut, un commentaire « avant / après ». Une fiche est visible par le tuteur, l’élève concerné et les admins.</li>
+      <li>Les listes de notions de chaque matière, écrites par les tuteurs (avec le nom de la personne qui a ajouté chaque notion).</li>
+      <li>Les codes de connexion, stockés uniquement sous forme chiffrée (empreinte).</li>
+      <li>Le planning de la classe, visible seulement par les membres connectés.</li>
+    </ul>
+    <p class="small">Aucun mot de passe, aucun outil de statistiques, aucune publicité, aucune revente. Un seul cookie technique, pour rester connecté (30 jours).</p>
+  </section>
+  <section class="card">
+    <h2>Qui y a accès ?</h2>
+    <p class="small">Les autres étudiants voient ton nom, tes matières de tuteur et ta présentation. Les admins du site (étudiants désignés par l’éditeur) gèrent les comptes, les matières et les créneaux, et suivent le tutorat : pour chaque tuteur et chaque élève, ils voient les séances passées, les heures, les matières, les notions demandées et vues, et les fiches de séance. Ils ne voient pas le contenu des messages des demandes. Aucune donnée n’est transmise à l’école ni à un tiers, sauf obligation légale.</p>
+  </section>
+  <section class="card">
+    <h2>Combien de temps ?</h2>
+    <p class="small">Les demandes, séances et fiches de séance sont effacées automatiquement <strong>un an</strong> après la date de la séance. Les codes de connexion, après un jour. Ton compte, jusqu’à ce que tu le supprimes, ou au plus tard un an après la fin de l’année scolaire si tu ne l’utilises plus.</p>
+  </section>
+  <section class="card">
+    <h2>Où sont les données ?</h2>
+    <p class="small">Hébergement : alwaysdata, en France. Envoi des mails : alwaysdata (France). Si l’envoi passe par Gmail, le mail transite par Google (États-Unis), une entreprise certifiée au « Data Privacy Framework » UE–États-Unis.</p>
+  </section>
+  <section class="card">
+    <h2>Tes droits</h2>
+    <p class="small">Tu peux consulter et corriger tes données dans ton profil, et <strong>supprimer ton compte</strong> à tout moment (Profil → Supprimer mon compte) : tout est effacé immédiatement. Tu peux aussi demander l’accès, la rectification, l’effacement, la limitation ou t’opposer au traitement en écrivant à <a href="mailto:lorenzo.de-macedo@isen-ouest.yncrea.fr">lorenzo.de-macedo@isen-ouest.yncrea.fr</a>. Réponse sous un mois.</p>
+    <p class="small">En cas de désaccord, tu peux saisir la CNIL : <a href="https://www.cnil.fr/fr/plaintes">cnil.fr/plaintes</a>.</p>
+  </section>
+{% endblock %}

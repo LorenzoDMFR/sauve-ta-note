@@ -1,0 +1,49 @@
+{% extends 'base.html.twig' %}
+{% block title %}Conditions d’utilisation{% endblock %}
+{% block page_class %}page--narrow {{ app.user ? '' : 'page--public' }}{% endblock %}
+{% block body %}
+  <div class="page-head"><h1>Conditions d’utilisation</h1><p class="muted small">Dernière mise à jour : 1er décembre 2026</p></div>
+  <section class="card">
+    <h2>1. Le service</h2>
+    <p class="small">Sauve Ta Note met en relation des étudiants d’une même classe pour du <strong>tutorat bénévole</strong> : un étudiant demande de l’aide dans une matière sur un créneau prévu pour le tutorat, un autre étudiant accepte ou refuse. Le site est édité par Lorenzo DE MACEDO, à titre non professionnel. C’est un projet étudiant indépendant, non affilié à l’ISEN.</p>
+  </section>
+  <section class="card">
+    <h2>2. Accès et compte</h2>
+    <ul class="small" style="margin: 0; padding-left: 18px">
+      <li>Le site est réservé aux étudiants dont l’adresse ISEN figure dans la liste de la classe.</li>
+      <li>Ton compte est personnel. Ne communique jamais ton code de connexion : personne ne te le demandera.</li>
+      <li>Le service est gratuit. Il est interdit de s’en servir pour proposer des cours payants.</li>
+    </ul>
+  </section>
+  <section class="card">
+    <h2>3. Tes engagements</h2>
+    <ul class="small" style="margin: 0; padding-left: 18px">
+      <li>Rester respectueux dans les messages et pendant les séances : pas d’insultes, de moqueries, de propos discriminatoires ou de harcèlement.</li>
+      <li>Écrire des messages en lien avec le tutorat uniquement.</li>
+      <li>Venir aux séances acceptées, ou les annuler sur le site dès que possible.</li>
+      <li>Le tutorat sert à <strong>comprendre</strong> : le tuteur explique, il ne fait pas les devoirs notés à ta place et ne partage pas de sujets d’examen. Le règlement de l’école s’applique.</li>
+      <li>Respecter le règlement intérieur de l’ISEN lorsque les séances ont lieu dans ses locaux.</li>
+    </ul>
+  </section>
+  <section class="card">
+    <h2>4. Les tuteurs</h2>
+    <p class="small">Les tuteurs sont des étudiants bénévoles, pas des enseignants. Ils donnent leur aide de bonne foi, sans garantie de résultat. Un tuteur peut refuser une demande, se mettre en pause ou se déclarer indisponible sur un créneau.</p>
+    <p class="small">Après chaque séance, le tuteur remplit une <strong>fiche de séance</strong> par élève : présence, durée, notions vues et, s’il le veut, un commentaire « avant / après ». L’élève la lit. Le commentaire reste factuel et bienveillant : il décrit ce qui a été travaillé, jamais la personne. Les listes de notions sont communes aux tuteurs d’une matière : chacun les complète sans créer de doublon. En réservant, on y choisit ce qu’on veut travailler.</p>
+  </section>
+  <section class="card">
+    <h2>5. Les admins et la modération</h2>
+    <p class="small">Les admins (l’éditeur et les étudiants qu’il désigne) créent les créneaux de tutorat, gèrent la liste de la classe et les matières, et suivent le tutorat grâce aux fiches de séance (heures, notions vues, absences). En cas de non-respect de ces conditions, un admin peut <strong>suspendre un compte</strong>, sans préavis si nécessaire. Pour signaler un problème : <a href="mailto:lorenzo.de-macedo@isen-ouest.yncrea.fr">lorenzo.de-macedo@isen-ouest.yncrea.fr</a>.</p>
+  </section>
+  <section class="card">
+    <h2>6. Disponibilité et responsabilité</h2>
+    <p class="small">Le site est fourni gratuitement, « en l’état », sans garantie de disponibilité : il peut être interrompu, modifié ou arrêté à tout moment. Le planning affiché provient d’un flux externe et peut contenir des erreurs : le planning officiel de l’école fait foi. L’éditeur n’est pas responsable du contenu des messages des utilisateurs ni du déroulement des séances, mais retire tout contenu manifestement illicite qui lui est signalé.</p>
+  </section>
+  <section class="card">
+    <h2>7. Données personnelles</h2>
+    <p class="small">Le traitement de tes données est décrit dans la page <a href="{{ path('app_privacy') }}">Confidentialité</a>. Tu peux supprimer ton compte à tout moment depuis ton profil.</p>
+  </section>
+  <section class="card">
+    <h2>8. Évolution et droit applicable</h2>
+    <p class="small">Ces conditions peuvent évoluer : la date de mise à jour figure en haut de la page. En continuant à utiliser le site, tu acceptes la version en vigueur. Ces conditions sont soumises au droit français.</p>
+  </section>
+{% endblock %}
