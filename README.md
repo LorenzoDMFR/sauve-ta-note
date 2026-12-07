@@ -1,8 +1,9 @@
 # Sauve Ta Note
 
-Site de tutorat entre étudiants d'une classe :
+Site de tutorat entre étudiants, classe par classe (une classe = un groupe et une année, par exemple « FISA3C 2026-2027 ») :
 
-- chacun voit le planning de la classe, où les admins créent des créneaux de tutorat ;
+- chacun voit le planning de sa classe, où les admins de la classe créent des créneaux de tutorat ;
+- rien ne passe d'une classe à l'autre : matières, notions, tuteurs, demandes et fiches restent dans la classe ;
 - un étudiant réserve un tuteur par matière en cochant les notions à travailler ;
 - après la séance, le tuteur remplit une fiche (présence, durée, notions vues, avant / après) ;
 - les admins suivent le tutorat : heures par tuteur et par élève, notions demandées et vues, fiches manquantes, statistiques.
@@ -42,10 +43,10 @@ Compte de démo : `lea.martin@isen-ouest.yncrea.fr` (admin). Le code de connexio
    git clone <url-du-dépôt> ~/app && cd ~/app
    nano .env.local          # contenu ci-dessous
    bin/deploy
-   php bin/console app:subjects:seed
    php bin/console app:admin:promote prenom.nom@isen-ouest.yncrea.fr
-   php bin/console app:planning:sync
    ```
+
+   Ensuite, sur le site (**Espace admin › Classes et admins**) : crée la classe (nom, année, adresse de son flux ICS) et nomme ses admins. Puis, si besoin : `php bin/console app:subjects:seed "FISA3C 2026-2027"`.
 
 5. **Web > Sites** : modifie le site par défaut. Type **PHP**, version **8.4**, dossier racine **`/home/<compte>/app/public`**. Le `.htaccess` de `public/` est déjà prêt. Dans l'onglet **SSL**, coche **« Forcer HTTPS »**.
 6. **Tâches planifiées**, type « Commande » :
@@ -60,7 +61,9 @@ Compte de démo : `lea.martin@isen-ouest.yncrea.fr` (admin). Le code de connexio
 
    Pour la sauvegarde, crée `~/.pgpass` avec la ligne `postgresql-<compte>.alwaysdata.net:5432:*:<utilisateur>:<mot de passe>`, puis lance `chmod 600 ~/.pgpass` (sinon le fichier est ignoré). La commande garde une sauvegarde par jour de la semaine et ne remplace la précédente que si le dump a réussi. Pour restaurer : `pg_restore`.
 
-7. Connecte-toi sur le site avec ton adresse. Dans **Espace admin**, importe la liste des adresses de la classe, puis crée les créneaux dans le planning (bouton « Mode admin »).
+7. Connecte-toi sur le site avec ton adresse. Dans **Espace admin**, importe la liste des adresses de chaque classe (l'adresse décide de la classe de l'étudiant), puis crée les créneaux dans le planning (bouton « Mode admin »).
+
+   **À la rentrée** : crée les nouvelles classes, importe leurs listes (une adresse encore dans une classe archivée de l'an dernier est déplacée, avec son compte), puis archive les anciennes classes.
 
 ### 2. Contenu de `.env.local` (jamais dans Git)
 
@@ -71,6 +74,8 @@ DATABASE_URL="postgresql://UTILISATEUR:MOT_DE_PASSE@postgresql-COMPTE.alwaysdata
 # Adresse noreply créée dans alwaysdata (Emails > Adresses) ; « @ » s'écrit %40
 MAILER_DSN="smtp://noreply%40COMPTE.alwaysdata.net:MOT_DE_PASSE_MAIL@smtp-COMPTE.alwaysdata.net:587"
 MAILER_FROM="Sauve Ta Note <noreply@COMPTE.alwaysdata.net>"
+# Optionnel : flux de la première classe, repris quand les classes ont été ajoutées.
+# Ensuite, chaque classe a son flux dans Espace admin › Classes et admins.
 PLANNING_ICS_URL="https://…/planning.ics"
 DEFAULT_URI="https://COMPTE.alwaysdata.net"
 TRUSTED_PROXIES=REMOTE_ADDR
@@ -102,10 +107,10 @@ Dans `~/app/var/log/prod-AAAA-MM-JJ.log` (un fichier par jour, 14 jours gardés)
 
 | Commande | Rôle |
 | --- | --- |
-| `app:planning:sync` | Relit le flux ICS de la classe et signale les cours qui tombent sur un créneau |
+| `app:planning:sync` | Relit le flux ICS de chaque classe et signale les cours qui tombent sur un créneau |
 | `app:housekeeping` | Fait expirer les demandes sans réponse, clôt les séances finies, rappelle les fiches à remplir, purge les vieilles données |
-| `app:admin:promote <adresse>` | Nomme un admin (et autorise son adresse) |
-| `app:subjects:seed` | Crée les matières par défaut de la classe |
+| `app:admin:promote <adresse> [--class="FISA3C 2026-2027"]` | Nomme un admin école, ou l'admin d'une classe avec `--class` |
+| `app:subjects:seed "<classe>"` | Crée les matières par défaut dans une classe |
 | `app:login-code <adresse>` | Affiche un code de connexion sans envoyer de mail (secours si la messagerie de l'école bloque les codes) |
 
 L'architecture du code est décrite dans un document à part (`ARCHITECTURE.md`, hors de ce dépôt).
