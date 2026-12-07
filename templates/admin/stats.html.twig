@@ -1,0 +1,159 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% import 'admin/_ui.html.twig' as ui %}
+{% block page_title %}Statistiques{% endblock %}
+{% block content_title %}Statistiques du tutorat{% endblock %}
+
+{% block main %}
+<div class="st-page">
+  {% include 'admin/_filters.html.twig' with {route: 'admin_stats_index', params: {}, filter: filter, subjects: subjects} %}
+
+  <div class="st-tiles">
+    {{ ui.tile('Demandes', summary.requests, summary.pending ~ ' en attente de réponse', trends.requests, 'paper-plane') }}
+    {{ ui.tile('Séances', summary.sessions, summary.upcoming ? 'dont ' ~ summary.upcoming ~ ' à venir' : 'acceptées ou faites', trends.sessions, 'calendar-check') }}
+    {{ ui.tile('Élèves aidés', summary.tutees, summary.tutors ~ ' tuteur' ~ (summary.tutors > 1 ? 's') ~ ' actif' ~ (summary.tutors > 1 ? 's'), trends.tutees, 'user-graduate') }}
+    {{ ui.tile('Heures de tutorat', (summary.hours * 60)|duration, 'données par les tuteurs', trends.hours, 'clock', 'good') }}
+    {{ ui.tile('Acceptées', summary.acceptanceRate is null ? '—' : summary.acceptanceRate ~ ' %', 'des demandes qui ont eu une réponse', trends.acceptance, 'circle-check', 'good') }}
+    {{ ui.tile('Restées sans tuteur', summary.unmet, 'refusées ou expirées', trends.unmet, 'circle-xmark', summary.unmet > 0 ? 'warn' : 'neutral', null, summary.unmet > 0 ? 'st-warn') }}
+  </div>
+  {% if previousLabel %}<p class="st-note" style="margin-top: -8px">▲ ▼ : évolution par rapport {{ previousLabel }}.</p>{% endif %}
+
+  <div class="st-grid2">
+    <section class="st-card" aria-labelledby="st-demand">
+      <div class="st-card__head"><h2 id="st-demand">Demandes par matière</h2></div>
+      <p class="sub">Ce qui est devenu une séance, ce qui attend, ce qui n’a pas trouvé de tuteur.</p>
+      <ul class="st-legend">
+        <li><i class="st-seg-sessions"></i>Séances</li>
+        <li><i class="st-seg-pending"></i>En attente</li>
+        <li><i class="st-seg-unmet"></i>Refusées ou expirées</li>
+      </ul>
+      <div class="st-bars" role="list">
+        {% for row in demand %}
+          {% set other = row.requests - row.sessions - row.pending - row.unmet %}
+          <div class="name" role="listitem">{{ row.subject }}</div>
+          <div class="track" title="{{ row.subject }} : {{ row.requests }} demande{{ row.requests > 1 ? 's' }} · {{ row.sessions }} séance{{ row.sessions > 1 ? 's' }} · {{ row.pending }} en attente · {{ row.unmet }} sans tuteur{{ other > 0 ? ' · ' ~ other ~ ' annulée' ~ (other > 1 ? 's') }}">
+            {% if row.requests > 0 %}
+              {# The longest bar takes 80 % of the track, leaving room for the figures. #}
+              <span class="st-stack" style="width: {{ (row.requests / maxDemand * 80)|round(1) }}%">
+                {% if row.sessions %}<span class="st-seg-sessions" style="flex: {{ row.sessions }}"></span>{% endif %}
+                {% if row.pending %}<span class="st-seg-pending" style="flex: {{ row.pending }}"></span>{% endif %}
+                {% if row.unmet %}<span class="st-seg-unmet" style="flex: {{ row.unmet }}"></span>{% endif %}
+                {% if other > 0 %}<span style="flex: {{ other }}; background: #efede7"></span>{% endif %}
+              </span>
+            {% endif %}
+            <span class="val {{ row.requests == 0 ? 'zero' }}">{{ row.requests }}{% if row.unmet %} <small class="st-warn">· {{ row.unmet }} sans tuteur</small>{% endif %}{% if row.tutors == 0 %} <small class="st-warn">· aucun tuteur</small>{% endif %}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <details class="st-note" style="margin-top: 14px">
+        <summary>Voir le tableau</summary>
+        <div class="st-scroll">
+          <table class="table st-table" style="margin-top: 8px" data-sortable>
+            <thead><tr><th data-sort="text">Matière</th><th class="num" data-sort="number">Demandes</th><th class="num" data-sort="number">Séances</th><th class="num" data-sort="number">En attente</th><th class="num" data-sort="number">Sans tuteur</th><th class="num" data-sort="number">Élèves aidés</th><th class="num" data-sort="number">Tuteurs dispo.</th></tr></thead>
+            <tbody>
+            {% for row in demand %}
+              <tr>
+                <td>{{ row.subject }}</td>
+                <td class="num">{{ row.requests }}</td>
+                <td class="num">{{ row.sessions }}</td>
+                <td class="num">{{ row.pending }}</td>
+                <td class="num {{ row.unmet > 0 ? 'st-warn' }}">{{ row.unmet }}</td>
+                <td class="num">{{ row.tutees }}</td>
+                <td class="num {{ row.tutors == 0 ? 'st-warn' }}">{{ row.tutors }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="st-card" aria-labelledby="st-weeks">
+      <div class="st-card__head"><h2 id="st-weeks">Séances par semaine</h2></div>
+      <p class="sub">Séances acceptées ou faites{{ weekCount >= 26 ? ', sur les 26 dernières semaines' }}. Survole une colonne pour le détail.</p>
+      {% set c = weekChart %}
+      {{ ui.column_chart(c, 'Séances par semaine, de ' ~ (c.columns|first).label|default('') ~ ' à ' ~ (c.columns|last).label|default('')) }}
+    </section>
+  </div>
+
+  <section class="st-card" aria-labelledby="st-notions">
+    <div class="st-card__head">
+      <h2 id="st-notions">Notions les plus demandées</h2>
+      <a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_index', filter.query|merge({view: 'notions'})) }}">Notions vues dans les fiches</a>
+    </div>
+    <p class="sub">Ce que les élèves cochent en réservant : là où la classe bloque. Le chiffre vert dit combien de fois la notion a ensuite été travaillée en séance.</p>
+    {% if notions is empty %}
+      <p class="st-empty">Aucune demande avec des notions sur cette période. Les élèves les choisissent en réservant, dans la liste de chaque matière.</p>
+    {% else %}
+      <ul class="st-legend">
+        <li><i style="background: var(--st-coral)"></i>Demandée</li>
+        <li><i style="background: var(--st-good)"></i>Travaillée ensuite en séance</li>
+      </ul>
+      <div class="st-grid3">
+        {% for block in notions %}
+          {% set max = max([1]|merge(block.notions|map(n => n.asked))) %}
+          <div>
+            <h3 class="st-subject">{{ block.subject }} <span class="st-muted" style="font-weight: 400; font-size: .82rem">· {{ block.requests }} demande{{ block.requests > 1 ? 's' }}</span></h3>
+            <div class="st-bars" role="list" style="grid-template-columns: minmax(80px, 150px) 1fr">
+              {% for n in block.notions|slice(0, 8) %}
+                <div class="name" role="listitem">{{ n.name }}</div>
+                <div class="track" title="{{ n.name }} : demandée {{ n.asked }} fois, travaillée {{ n.seen }} fois">
+                  <span class="bar bar--coral" style="width: {{ (n.asked / max * 70)|round(1) }}%"></span>
+                  <span class="val">{{ n.asked }} <small style="color: var(--st-good-ink)">· {{ n.seen }} vue{{ n.seen > 1 ? 's' }}</small></span>
+                </div>
+              {% endfor %}
+            </div>
+            {% if block.notions|length > 8 %}<p class="st-note">+ {{ block.notions|length - 8 }} autre{{ block.notions|length - 8 > 1 ? 's' }}</p>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+
+  <div class="st-grid2 st-grid2--wide-left">
+    <section class="st-card" aria-labelledby="st-tutors">
+      <div class="st-card__head">
+        <h2 id="st-tutors">Tuteurs les plus actifs</h2>
+        <a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_index', filter.query) }}">Suivi détaillé</a>
+      </div>
+      <p class="sub">D’après les créneaux : une séance avec plusieurs élèves compte une seule fois dans les heures.</p>
+      {% if tutors is empty %}
+        <p class="st-empty">Aucun tuteur n’a encore eu de séance sur cette période.</p>
+      {% else %}
+        <div class="st-scroll">
+          <table class="table st-table" data-sortable>
+            <thead><tr><th data-sort="text">Tuteur</th><th class="num" data-sort="number">Créneaux</th><th class="num" data-sort="number">Élèves aidés</th><th class="num" data-sort="number">Heures</th></tr></thead>
+            <tbody>
+            {% for t in tutors %}
+              <tr>
+                <td><a class="st-person" href="{{ path('admin_follow_up_person', {id: t.id}|merge(filter.period.query)) }}">{{ t.name }}</a></td>
+                <td class="num">{{ t.slots }}</td>
+                <td class="num">{{ t.sessions }}</td>
+                <td class="num" data-value="{{ t.hours }}">{{ ui.inline_bar(t.hours, maxHours, (t.hours * 60)|duration) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="st-card" aria-labelledby="st-needs">
+      <div class="st-card__head"><h2 id="st-needs">Besoins à couvrir</h2></div>
+      {% set short = demand|filter(r => r.unmet > 0) %}
+      {% if withoutTutor is empty and short is empty %}
+        <p class="sub" style="margin: 6px 0 0">Toutes les matières ont un tuteur disponible et aucune demande n’est restée sans tuteur.</p>
+      {% else %}
+        <ul class="st-alert-list">
+          {% for name in withoutTutor %}
+            <li><span class="st-alert__icon" aria-hidden="true"><i class="fa fa-user-plus"></i></span><span class="st-alert__text"><strong>{{ name }}</strong> : aucun tuteur disponible<small>à recruter en priorité</small></span></li>
+          {% endfor %}
+          {% for row in short %}
+            <li><span class="st-alert__icon" aria-hidden="true"><i class="fa fa-circle-xmark"></i></span><span class="st-alert__text"><strong>{{ row.subject }}</strong> : {{ row.unmet }} demande{{ row.unmet > 1 ? 's' }} sans tuteur<small>{{ row.tutors }} tuteur{{ row.tutors > 1 ? 's' }} disponible{{ row.tutors > 1 ? 's' }} aujourd’hui</small></span></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      <p class="st-note">Le détail par personne (heures, notions, fiches) est dans <a href="{{ path('admin_follow_up_index', filter.query) }}">Suivi du tutorat</a>. Les demandes et leurs fiches sont effacées un an après la séance.</p>
+    </section>
+  </div>
+</div>
+{% endblock %}
