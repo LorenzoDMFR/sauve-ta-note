@@ -3,7 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\SessionReport;
-use App\Entity\Subject;
+use App\Report\SessionCriteria;
 use App\Entity\TutoringRequest;
 use App\Entity\TutoringSlot;
 use App\Entity\User;
@@ -229,37 +229,62 @@ class TutoringRequestRepository extends ServiceEntityRepository
     }
 
     /**
-     * Sessions that took place: accepted or done, slot over and not deleted.
-     * Optional filters: from a date (included), to a date (excluded), one tutor, one tutee, one subject.
+     * Sessions that took place: accepted or done, slot over and not deleted,
+     * matching the criteria (classes, dates, subject, tutor, tutee).
      *
      * @return list<TutoringRequest> newest first, with slot, subject, tutor, tutee and asked notions loaded
      */
-    public function findPastSessions(\DateTimeImmutable $now, ?\DateTimeImmutable $from = null, ?User $tutor = null, ?User $tutee = null, ?\DateTimeImmutable $to = null, ?Subject $subject = null): array
+    public function findPastSessions(\DateTimeImmutable $now, SessionCriteria $c): array
     {
-        $qb = $this->pastSessions($now)
-            ->join('r.tutor', 'tutor')->addSelect('tutor')
-            ->join('r.tutee', 'tutee')->addSelect('tutee')
-            ->join('r.subject', 'sub')->addSelect('sub')
-            ->leftJoin('r.notions', 'asked')->addSelect('asked')
+        $qb = $this->withDetails($this->pastSessions($now))
             ->orderBy('s.startAt', 'DESC')
             ->addOrderBy('tutee.lastName', 'ASC');
-        if (null !== $from) {
-            $qb->andWhere('s.startAt >= :from')->setParameter('from', $from);
+        if (null !== $c->classIds) {
+            $qb->andWhere([] === $c->classIds ? '1 = 0' : 'IDENTITY(s.schoolClass) IN (:classes)');
+            if ([] !== $c->classIds) {
+                $qb->setParameter('classes', $c->classIds);
+            }
         }
-        if (null !== $to) {
-            $qb->andWhere('s.startAt < :to')->setParameter('to', $to);
+        if (null !== $c->from) {
+            $qb->andWhere('s.startAt >= :from')->setParameter('from', $c->from);
         }
-        if (null !== $subject) {
-            $qb->andWhere('r.subject = :subject')->setParameter('subject', $subject);
+        if (null !== $c->to) {
+            $qb->andWhere('s.startAt < :to')->setParameter('to', $c->to);
         }
-        if (null !== $tutor) {
-            $qb->andWhere('r.tutor = :tutor')->setParameter('tutor', $tutor);
-        }
-        if (null !== $tutee) {
-            $qb->andWhere('r.tutee = :tutee')->setParameter('tutee', $tutee);
+        foreach (['subject' => $c->subjectId, 'tutor' => $c->tutorId, 'tutee' => $c->tuteeId] as $field => $id) {
+            if (null !== $id) {
+                $qb->andWhere(sprintf('IDENTITY(r.%s) = :%s', $field, $field))->setParameter($field, $id);
+            }
         }
 
         return $qb->getQuery()->getResult();
+    }
+
+    /**
+     * @param list<int> $ids
+     *
+     * @return list<TutoringRequest> those requests, with slot, subject, people and asked notions loaded
+     */
+    public function findWithDetails(array $ids): array
+    {
+        if ([] === $ids) {
+            return [];
+        }
+
+        return $this->withDetails($this->createQueryBuilder('r')->join('r.slot', 's')->addSelect('s'))
+            ->andWhere('r.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+    }
+
+    private function withDetails(\Doctrine\ORM\QueryBuilder $qb): \Doctrine\ORM\QueryBuilder
+    {
+        return $qb
+            ->join('r.tutor', 'tutor')->addSelect('tutor')
+            ->join('r.tutee', 'tutee')->addSelect('tutee')
+            ->join('r.subject', 'sub')->addSelect('sub')
+            ->leftJoin('r.notions', 'asked')->addSelect('asked');
     }
 
     /** @return list<TutoringRequest> past sessions of this tutor that have no report yet, oldest first */

@@ -11,6 +11,7 @@ use App\Report\FollowUp;
 use App\Report\NotionCatalog;
 use App\Report\ReportException;
 use App\Report\ReportService;
+use App\Report\SessionCriteria;
 use App\Report\SimilarNotionsException;
 use App\Repository\NotionRepository;
 use App\Repository\SessionReportRepository;
@@ -27,8 +28,8 @@ final class ReportController extends AbstractController
     #[Route('/reports', name: 'app_reports', methods: ['GET'])]
     public function index(#[CurrentUser] User $user, Request $request, FollowUp $followUp): Response
     {
-        $given = $followUp->sessions(tutor: $user);
-        $received = $followUp->sessions(tutee: $user);
+        $given = $followUp->sessions(SessionCriteria::forPerson(tutor: $user));
+        $received = $followUp->sessions(SessionCriteria::forPerson(tutee: $user));
         $toFill = array_reverse(array_values(array_filter($given, static fn (array $r): bool => 'missing' === $r['state'])));
 
         $tab = $request->query->get('tab');
@@ -41,8 +42,8 @@ final class ReportController extends AbstractController
             'toFill' => $toFill,
             'given' => array_values(array_filter($given, static fn (array $r): bool => 'missing' !== $r['state'])),
             'received' => $received,
-            'givenSummary' => $followUp->summary($given),
-            'receivedSummary' => $followUp->summary($received),
+            'givenSummary' => $followUp->summary(SessionCriteria::forPerson(tutor: $user)),
+            'receivedSummary' => $followUp->summary(SessionCriteria::forPerson(tutee: $user)),
         ]);
     }
 
