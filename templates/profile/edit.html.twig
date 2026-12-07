@@ -1,0 +1,84 @@
+{% extends 'base.html.twig' %}
+{% block title %}Profil{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block body %}
+  {% set u = app.user %}
+  <header class="row">
+    <span class="avatar avatar--dark" style="width: 56px; height: 56px; font-size: 1.15rem">{{ u.initials }}</span>
+    <div class="stack" style="gap: 0">
+      <h1 style="font-size: 1.5rem">{{ u.fullName }}</h1>
+      <span class="muted small">{{ u.email }}</span>
+    </div>
+  </header>
+
+  {% if errors %}<div class="errors"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <form method="post" class="stack">
+    <section class="card">
+      <h2>Moi</h2>
+      <div class="btn-row">
+        <div class="field"><label for="firstName">Prénom</label><input class="input" id="firstName" name="firstName" value="{{ u.firstName }}" required maxlength="80"></div>
+        <div class="field"><label for="lastName">Nom</label><input class="input" id="lastName" name="lastName" value="{{ u.lastName }}" required maxlength="80"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row row--between">
+        <h2>Mon tutorat</h2>
+        <label class="check" style="gap: 8px">Disponible <input type="checkbox" role="switch" name="available" value="1" {{ u.paused ? '' : 'checked' }}></label>
+      </div>
+      <div class="stack" style="gap: 8px">
+        <span class="label">Je peux aider en</span>
+        <div class="chips">
+          {% for subject in subjects %}
+            <label class="chip"><input type="checkbox" name="subjects[]" value="{{ subject.id }}" {{ u.teaches(subject) ? 'checked' }}>{{ subject.name }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="field">
+        <label for="seats">Places par créneau</label>
+        <select class="select" id="seats" name="seatsPerSlot">
+          {% for n in 1..maxSeats %}<option value="{{ n }}" {{ u.seatsPerSlot == n ? 'selected' }}>{{ n }} tutoré{{ n > 1 ? 's' }} en même temps</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="bio">Présentation <span class="muted">(facultatif)</span></label>
+        <input class="input" id="bio" name="bio" value="{{ u.bio }}" maxlength="200" placeholder="Ex. : pointeurs, malloc, listes chaînées">
+      </div>
+      <p class="tiny muted">Pour ne pas être sollicité sur un créneau précis, ouvre ce créneau dans le planning.</p>
+      {% if u.tutor %}<a class="small" href="{{ path('app_notions') }}">Compléter les listes de notions de mes matières</a>{% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Mails</h2>
+      <label class="check">Nouvelle demande reçue <input type="checkbox" name="notifyNewRequest" value="1" {{ u.wantsNewRequestEmails ? 'checked' }}></label>
+      <label class="check">Réponse à mes demandes <input type="checkbox" name="notifyAnswers" value="1" {{ u.wantsAnswerEmails ? 'checked' }}></label>
+      <label class="check">Fiche de séance à remplir <input type="checkbox" name="notifyReports" value="1" {{ u.wantsReportEmails ? 'checked' }}></label>
+      <p class="tiny muted">Les codes de connexion et les annulations sont toujours envoyés.</p>
+    </section>
+
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('profile') }}">
+    <button class="btn btn--block" type="submit">Enregistrer</button>
+  </form>
+
+  <section class="stack" style="gap: 4px">
+    {% if is_granted('ROLE_ADMIN') %}
+      <a class="btn btn--ghost" style="justify-content: flex-start" href="{{ path('admin') }}">Espace admin</a>
+      <a class="btn btn--ghost" style="justify-content: flex-start" href="{{ path('app_planning', {admin: 1}) }}">Créer des créneaux de tutorat</a>
+    {% endif %}
+    <a class="btn btn--ghost" style="justify-content: flex-start" href="{{ logout_path() }}">Se déconnecter</a>
+    <a class="btn btn--ghost" style="justify-content: flex-start" href="{{ path('app_privacy') }}">Mes données et confidentialité</a>
+  </section>
+
+  <details class="card">
+    <summary style="cursor: pointer; color: var(--danger); font-weight: 600">Supprimer mon compte</summary>
+    <form method="post" action="{{ path('app_profile_delete') }}" class="stack" style="margin-top: 8px">
+      <p class="small">Ton compte, tes matières et tes demandes seront effacés. Les personnes concernées par une séance à venir seront prévenues.</p>
+      <label class="check" style="justify-content: flex-start">
+        <input type="checkbox" name="confirm" value="1" required> Je confirme vouloir supprimer mon compte
+      </label>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('delete_account') }}">
+      <button class="btn btn--danger" type="submit">Supprimer définitivement</button>
+    </form>
+  </details>
+{% endblock %}
