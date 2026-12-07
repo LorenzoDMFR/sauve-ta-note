@@ -1,0 +1,36 @@
+{% extends 'base.html.twig' %}
+{% block title %}Premiers pas{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block body %}
+  <div class="page-head">
+    <h1>Bienvenue !</h1>
+    <p class="muted">Vérifie ton nom, et dis-nous si tu veux aider dans une matière.</p>
+  </div>
+
+  {% if errors %}<div class="errors"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <form method="post" class="stack">
+    <section class="card">
+      <div class="btn-row">
+        <div class="field"><label for="firstName">Prénom</label><input class="input" id="firstName" name="firstName" value="{{ app.user.firstName }}" required maxlength="80"></div>
+        <div class="field"><label for="lastName">Nom</label><input class="input" id="lastName" name="lastName" value="{{ app.user.lastName }}" required maxlength="80"></div>
+      </div>
+      <p class="tiny muted">Pré-remplis depuis ton adresse, corrige si besoin.</p>
+    </section>
+
+    <section class="card">
+      <div class="stack" style="gap: 4px">
+        <h2>Tu veux aider ? <span class="muted small">(facultatif)</span></h2>
+        <p class="muted small">Coche les matières où tu peux être tuteur. Tu pourras changer plus tard dans ton profil.</p>
+      </div>
+      <div class="chips">
+        {% for subject in subjects %}
+          <label class="chip"><input type="checkbox" name="subjects[]" value="{{ subject.id }}" {{ app.user.teaches(subject) ? 'checked' }}>{{ subject.name }}</label>
+        {% endfor %}
+      </div>
+    </section>
+
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('onboarding') }}">
+    <button class="btn btn--block" type="submit">C’est parti</button>
+  </form>
+{% endblock %}
