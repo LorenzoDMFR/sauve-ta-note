@@ -56,6 +56,40 @@ final class RequestServiceTest extends IntegrationTestCase
         }
     }
 
+    public function testTutoringStaysInsideAClass(): void
+    {
+        $fisa3a = $this->schoolClass('FISA3A');
+        $archived = $this->schoolClass('FISA2C', archived: true);
+        $cInC = $this->subject('Langage C');
+        $cInA = $this->subject('Langage C', $fisa3a);
+        $cOld = $this->subject('Langage C', $archived);
+        $lea = $this->user('lea.martin', teaches: [$cInC]);
+        $lucas = $this->user('lucas.henry', teaches: [$cInA], class: $fisa3a);
+        $tom = $this->user('tom.bernard');
+        $old = $this->user('ancien.eleve', class: $archived);
+        $oldTutor = $this->user('ancien.tuteur', teaches: [$cOld], class: $archived);
+        $service = $this->service_();
+
+        // Lea teaches Langage C, but in FISA3C: she never appears on a FISA3A slot.
+        $slotInA = $this->slot('2026-11-25 17:00', class: $fisa3a);
+        self::assertSame([$lucas], array_column($this->service(TutorFinder::class)->tutorsFor($slotInA, $cInA), 'tutor'));
+
+        $refused = [
+            'tutee of another class' => fn () => $service->create($tom, $slotInA, $cInA, $lucas, 'Aide'),
+            'subject of another class' => fn () => $service->create($tom, $this->slot('2026-11-26 17:00'), $cInA, $lea, 'Aide'),
+            'tutor of another class' => fn () => $service->create($tom, $this->slot('2026-11-27 17:00'), $cInC, $lucas, 'Aide'),
+            'archived class' => fn () => $service->create($old, $this->slot('2026-11-30 17:00', class: $archived), $cOld, $oldTutor, 'Aide'),
+        ];
+        foreach ($refused as $name => $attempt) {
+            try {
+                $attempt();
+                self::fail("Expected a refusal: $name");
+            } catch (TutoringException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function testCapacityIsRespectedAndTheLastPendingRequestsAreAutoDeclined(): void
     {
         $c = $this->subject('Langage C');

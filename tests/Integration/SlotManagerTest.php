@@ -14,7 +14,7 @@ final class SlotManagerTest extends IntegrationTestCase
     public function testAnAdminCreatesASlot(): void
     {
         $admin = $this->user('lea.martin', admin: true);
-        $slot = $this->service(SlotManager::class)->create($admin, $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), 'Moho 1.2');
+        $slot = $this->service(SlotManager::class)->create($admin, $this->defaultClass(), $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), 'Moho 1.2');
 
         self::assertNotNull($slot->getId());
         self::assertSame(60, $slot->getDurationMinutes());
@@ -26,7 +26,7 @@ final class SlotManagerTest extends IntegrationTestCase
         $manager = $this->service(SlotManager::class);
         $admin = $this->user('lea.martin', admin: true);
         $student = $this->user('tom.bernard');
-        $manager->create($admin, $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), null);
+        $manager->create($admin, $this->defaultClass(), $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), null);
 
         $cases = [
             'not admin' => [$student, '2026-11-27 17:00', '2026-11-27 18:00'],
@@ -38,7 +38,7 @@ final class SlotManagerTest extends IntegrationTestCase
         ];
         foreach ($cases as $name => [$who, $start, $end]) {
             try {
-                $manager->create($who, $this->paris($start), $this->paris($end), null);
+                $manager->create($who, $this->defaultClass(), $this->paris($start), $this->paris($end), null);
                 self::fail("Expected a refusal: $name");
             } catch (TutoringException) {
                 $this->addToAssertionCount(1);
@@ -46,14 +46,39 @@ final class SlotManagerTest extends IntegrationTestCase
         }
 
         // Back to back is fine: [17:00, 18:00) then [18:00, 19:00).
-        self::assertNotNull($manager->create($admin, $this->paris('2026-11-26 18:00'), $this->paris('2026-11-26 19:00'), null)->getId());
+        self::assertNotNull($manager->create($admin, $this->defaultClass(), $this->paris('2026-11-26 18:00'), $this->paris('2026-11-26 19:00'), null)->getId());
+    }
+
+    public function testClassAdminsManageOnlyTheirClasses(): void
+    {
+        $manager = $this->service(SlotManager::class);
+        $fisa3a = $this->schoolClass('FISA3A');
+        $archived = $this->schoolClass('FISA3B', archived: true);
+        $nina = $this->user('nina.prigent', adminOf: [$this->defaultClass()]);
+
+        $slot = $manager->create($nina, $this->defaultClass(), $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), null);
+        self::assertSame($this->defaultClass(), $slot->getSchoolClass());
+        // The same time in another class is no overlap.
+        $school = $this->user('lea.martin', admin: true);
+        self::assertNotNull($manager->create($school, $fisa3a, $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), null)->getId());
+
+        foreach (['class of someone else' => $fisa3a, 'archived class' => $archived] as $name => $class) {
+            try {
+                $manager->create('archived class' === $name ? $school : $nina, $class, $this->paris('2026-11-27 17:00'), $this->paris('2026-11-27 18:00'), null);
+                self::fail("Expected a refusal: $name");
+            } catch (TutoringException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->expectException(TutoringException::class);
+        $manager->cancel($nina, $this->em->getRepository(TutoringSlot::class)->findOneBy(['schoolClass' => $fisa3a]));
     }
 
     public function testTheDatabaseItselfRefusesOverlappingSlots(): void
     {
         $this->slot('2026-11-26 17:00');
         // Bypass the service on purpose: the EXCLUDE constraint must still say no.
-        $this->em->persist(new TutoringSlot($this->paris('2026-11-26 17:30')->setTimezone(new \DateTimeZone('UTC')), $this->paris('2026-11-26 18:30')->setTimezone(new \DateTimeZone('UTC'))));
+        $this->em->persist(new TutoringSlot($this->defaultClass(), $this->paris('2026-11-26 17:30')->setTimezone(new \DateTimeZone('UTC')), $this->paris('2026-11-26 18:30')->setTimezone(new \DateTimeZone('UTC'))));
 
         try {
             $this->em->flush();
@@ -102,6 +127,6 @@ final class SlotManagerTest extends IntegrationTestCase
         self::assertSame('admin', $request->getCancelledBy());
         self::assertEmailCount(2); // tutee and tutor
         // A cancelled slot frees the time range.
-        self::assertNotNull($this->service(SlotManager::class)->create($admin, $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), null)->getId());
+        self::assertNotNull($this->service(SlotManager::class)->create($admin, $this->defaultClass(), $this->paris('2026-11-26 17:00'), $this->paris('2026-11-26 18:00'), null)->getId());
     }
 }
