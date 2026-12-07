@@ -1,4 +1,9 @@
 security:
+    # A school admin is also an admin of every class. Also keeps working the sessions opened
+    # before ROLE_CLASS_ADMIN existed (their token only knows ROLE_ADMIN).
+    role_hierarchy:
+        ROLE_ADMIN: [ROLE_CLASS_ADMIN]
+
     providers:
         app_users:
             entity:

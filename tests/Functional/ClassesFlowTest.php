@@ -8,6 +8,8 @@ use App\Entity\Subject;
 use App\Entity\TutoringSlot;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Test\TestBrowserToken;
+use Symfony\Component\BrowserKit\Cookie;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
@@ -139,6 +141,27 @@ final class ClassesFlowTest extends WebTestCase
         self::assertSelectorTextContains('.report', '1 ajoutée(s), 1 déplacée(s)');
         $this->em->clear();
         self::assertSame($this->fisa3a->getId(), $this->em->find(User::class, $jules->getId())->getSchoolClass()->getId());
+    }
+
+    public function testAdminSessionsOpenedBeforeTheClassesStillWork(): void
+    {
+        $lorenzo = $this->user('lorenzo.de-macedo', $this->fisa3c);
+        $lorenzo->setIsAdmin(true);
+        $this->em->flush();
+        // A session opened before the update: its token only knows ROLE_USER and ROLE_ADMIN.
+        $this->client->request('GET', '/login');
+        $token = new TestBrowserToken(['ROLE_USER', 'ROLE_ADMIN'], $lorenzo, 'main');
+        $session = $this->client->getRequest()->getSession();
+        $session->set('_security_main', serialize($token));
+        $session->save();
+        $this->client->getCookieJar()->set(new Cookie($session->getName(), $session->getId()));
+
+        $this->client->request('GET', '/admin');
+        self::assertResponseIsSuccessful();
+        $crawler = $this->client->request('GET', '/planning?week=2026-11-23&admin=1');
+        $this->client->submit($crawler->selectButton('Créer le créneau')->form(['start' => '2026-11-27T17:00', 'end' => '2026-11-27T18:00']));
+        self::assertResponseRedirects('/planning?week=2026-11-23&admin=1');
+        self::assertNotNull($this->em->getRepository(TutoringSlot::class)->findOneBy(['schoolClass' => $this->fisa3c]));
     }
 
     /** @param list<SchoolClass> $adminOf */
