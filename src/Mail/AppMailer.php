@@ -3,7 +3,7 @@
 namespace App\Mail;
 
 use App\Entity\CalendarEvent;
-use App\Entity\SyncStatus;
+use App\Entity\SchoolClass;
 use App\Entity\TutoringRequest;
 use App\Entity\TutoringSlot;
 use App\Entity\User;
@@ -103,7 +103,7 @@ final class AppMailer
     public function slotConflict(TutoringSlot $slot, CalendarEvent $event): void
     {
         $recipients = [];
-        foreach ($this->users->findAdmins() as $admin) {
+        foreach ($this->users->findAdminsOf($slot->getSchoolClass()) as $admin) {
             $recipients[$admin->getId()] = $admin;
         }
         foreach ($this->requests->findActiveBySlot($slot) as $request) {
@@ -115,10 +115,10 @@ final class AppMailer
         }
     }
 
-    public function syncFailing(SyncStatus $status): void
+    public function syncFailing(SchoolClass $schoolClass): void
     {
-        foreach ($this->users->findAdmins() as $admin) {
-            $this->send($admin, 'Le planning ne se met plus à jour', 'emails/sync_failing.html.twig', ['status' => $status]);
+        foreach ($this->users->findAdminsOf($schoolClass) as $admin) {
+            $this->send($admin, sprintf('Le planning de %s ne se met plus à jour', $schoolClass->getLabel()), 'emails/sync_failing.html.twig', ['schoolClass' => $schoolClass, 'status' => $schoolClass->getSync()]);
         }
     }
 

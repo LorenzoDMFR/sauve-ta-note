@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\CalendarEvent;
+use App\Entity\SchoolClass;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -14,12 +15,14 @@ class CalendarEventRepository extends ServiceEntityRepository
         parent::__construct($registry, CalendarEvent::class);
     }
 
-    /** @return list<CalendarEvent> events that intersect [from, to) */
-    public function findBetween(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    /** @return list<CalendarEvent> events of the class that intersect [from, to) */
+    public function findBetween(SchoolClass $schoolClass, \DateTimeImmutable $from, \DateTimeImmutable $to): array
     {
         return $this->createQueryBuilder('e')
+            ->andWhere('e.schoolClass = :class')
             ->andWhere('e.startAt < :to')
             ->andWhere('e.endAt > :from')
+            ->setParameter('class', $schoolClass)
             ->setParameter('from', $from)
             ->setParameter('to', $to)
             ->orderBy('e.startAt', 'ASC')
@@ -27,8 +30,8 @@ class CalendarEventRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function deleteAll(): int
+    public function deleteForClass(SchoolClass $schoolClass): int
     {
-        return $this->createQueryBuilder('e')->delete()->getQuery()->execute();
+        return $this->createQueryBuilder('e')->delete()->andWhere('e.schoolClass = :class')->setParameter('class', $schoolClass)->getQuery()->execute();
     }
 }

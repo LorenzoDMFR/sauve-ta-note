@@ -8,7 +8,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /** Run by the host cron every hour: 0 6-22 * * * php bin/console app:planning:sync */
-#[AsCommand(name: 'app:planning:sync', description: 'Reads the class timetable feed and flags slot conflicts')]
+#[AsCommand(name: 'app:planning:sync', description: 'Reads the timetable feed of every class and flags slot conflicts')]
 final class SyncPlanningCommand
 {
     public function __construct(private readonly PlanningSynchronizer $synchronizer)
@@ -17,15 +17,23 @@ final class SyncPlanningCommand
 
     public function __invoke(SymfonyStyle $io): int
     {
-        $result = $this->synchronizer->sync();
-        if (!$result->success) {
-            $io->error('Sync failed: '.$result->error);
+        $results = $this->synchronizer->syncAll();
+        if ([] === $results) {
+            $io->warning('No class has a timetable feed.');
 
-            return Command::FAILURE;
+            return Command::SUCCESS;
         }
 
-        $io->success(sprintf('%d events imported, %d new conflict(s).', $result->eventCount, $result->newConflicts));
+        $failed = 0;
+        foreach ($results as $label => $result) {
+            if ($result->success) {
+                $io->writeln(sprintf('%s: %d events imported, %d new conflict(s).', $label, $result->eventCount, $result->newConflicts));
+            } else {
+                $io->writeln(sprintf('<error>%s: sync failed: %s</error>', $label, $result->error));
+                ++$failed;
+            }
+        }
 
-        return Command::SUCCESS;
+        return 0 === $failed ? Command::SUCCESS : Command::FAILURE;
     }
 }
