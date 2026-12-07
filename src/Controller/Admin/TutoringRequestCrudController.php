@@ -7,14 +7,28 @@ use App\Enum\RequestStatus;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
-use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
+use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\DateTimeField;
 
-/** Read-only: requests only change through the site, so that emails are sent. */
-final class TutoringRequestCrudController extends AbstractCrudController
+/**
+ * Read-only: requests only change through the site, so that emails are sent.
+ *
+ * @extends ClassScopedCrudController<TutoringRequest>
+ */
+final class TutoringRequestCrudController extends ClassScopedCrudController
 {
+    protected function classPath(): string
+    {
+        return 'requestSlot.schoolClass';
+    }
+
+    protected function joinToClass(QueryBuilder $qb): QueryBuilder
+    {
+        return $qb->join('entity.slot', 'requestSlot');
+    }
+
     public static function getEntityFqcn(): string
     {
         return TutoringRequest::class;
@@ -22,7 +36,7 @@ final class TutoringRequestCrudController extends AbstractCrudController
 
     public function configureCrud(Crud $crud): Crud
     {
-        return $crud->setEntityLabelInSingular('Demande')->setEntityLabelInPlural('Demandes')->setDefaultSort(['createdAt' => 'DESC']);
+        return parent::configureCrud($crud)->setEntityLabelInSingular('Demande')->setEntityLabelInPlural('Demandes')->setDefaultSort(['createdAt' => 'DESC']);
     }
 
     public function configureActions(Actions $actions): Actions
