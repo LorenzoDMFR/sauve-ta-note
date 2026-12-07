@@ -1,0 +1,77 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Tableau de bord{% endblock %}
+{% block body %}
+  <div class="page-head">
+    <p class="kicker">{{ 'now'|format_datetime(pattern: 'EEEE d MMMM', locale: 'fr')|capitalize }}</p>
+    <h1>Salut {{ app.user.firstName }}</h1>
+  </div>
+
+  {% set reportsToFill = reports_to_fill_count() %}
+  {% if reportsToFill > 0 %}
+    <a class="card card--accent cover todo-card" href="{{ path('app_reports') }}">
+      <div class="row row--between">
+        <strong>{{ reportsToFill }} fiche{{ reportsToFill > 1 ? 's' }} de séance à remplir</strong>
+        <span class="badge badge--warning">À faire</span>
+      </div>
+      <span class="small muted">Une minute par élève : les notions vues, et un mot si tu veux.</span>
+    </a>
+  {% endif %}
+
+  <section class="stack">
+    <h2 class="section-title">Prochaine séance</h2>
+    {% set next = sessions|first %}
+    {% if next %}
+      {% set iAmTutee = next.tutee == app.user %}
+      <a class="card card--dark cover" href="{{ path('app_slot', {id: next.slot.id}) }}">
+        <div class="row row--between" style="align-items: flex-start">
+          <div class="stack" style="gap: 2px">
+            <span style="font-family: var(--font-display); font-weight: 700; font-size: 1.35rem">{{ next.subject.name }}</span>
+            <span class="muted small">{{ iAmTutee ? 'avec ' ~ next.tutor.fullName ~ ', ton tuteur' : 'tu aides ' ~ next.tutee.fullName }}</span>
+          </div>
+          {% if next.slot.startAt|date('Y-m-d') == 'now'|date('Y-m-d') %}<span class="badge badge--light">Aujourd’hui</span>{% endif %}
+        </div>
+        <div class="meta">
+          <span>{{ ui.icon('clock') }}{{ ui.slot_when(next.slot) }}</span>
+          {% if next.effectivePlace %}<span>{{ ui.icon('pin') }}{{ next.effectivePlace }}</span>{% endif %}
+        </div>
+      </a>
+    {% else %}
+      <p class="empty">Aucune séance prévue pour l’instant.</p>
+    {% endif %}
+  </section>
+
+  {% if receivedCount > 0 %}
+    <section class="stack">
+      <div class="row row--between">
+        <h2 class="section-title">Demandes reçues · {{ receivedCount }}</h2>
+        <a class="small" href="{{ path('app_requests') }}">Tout voir</a>
+      </div>
+      {% for r in received %}
+        <a class="card card--accent cover" href="{{ path('app_requests') }}">
+          <div class="row row--between"><strong>{{ r.tutee.fullName }}</strong><span class="badge badge--info">À traiter</span></div>
+          <span class="muted small">{{ r.subject.name }} · {{ ui.slot_when(r.slot) }}</span>
+          {% if r.notions is not empty %}{{ ui.notion_tags(r.notions, 3) }}{% endif %}
+          {% if r.message %}<span class="small"><em>« {{ r.message|length > 110 ? r.message|slice(0, 110) ~ '…' : r.message }} »</em></span>{% endif %}
+        </a>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <section class="stack">
+    <h2 class="section-title">Mes demandes envoyées</h2>
+    {% for r in sent %}
+      <a class="card cover" href="{{ path('app_requests', {tab: 'sent'}) }}">
+        <div class="row row--between"><strong>{{ r.subject.name }} · {{ r.tutor.fullName }}</strong>{{ ui.status_badge(r.status) }}</div>
+        <span class="muted small">{{ ui.slot_when(r.slot) }}</span>
+      </a>
+    {% else %}
+      <p class="empty">Tu n’as pas de demande en cours.</p>
+    {% endfor %}
+  </section>
+
+  <a class="btn btn--block" href="{{ path('app_planning') }}">{{ ui.icon('calendar') }}Voir les créneaux de tutorat</a>
+  {% if nextSlot %}
+    <p class="muted small" style="text-align: center">Prochain créneau : {{ ui.slot_when(nextSlot) }}{{ nextSlot.room ? ' · ' ~ nextSlot.room }}</p>
+  {% endif %}
+{% endblock %}
