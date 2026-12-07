@@ -1,0 +1,129 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Notions{% endblock %}
+{% block importmap %}{{ importmap(['app', 'notion-picker']) }}{% endblock %}
+{% block body %}
+  <a class="btn btn--icon" href="{{ path('app_reports') }}" aria-label="Retour aux fiches">{{ ui.icon('left') }}</a>
+  <div class="page-head">
+    <p class="kicker">Listes partagées entre tuteurs</p>
+    <h1>Notions</h1>
+    <p class="muted small" style="max-width: 60ch">Chaque matière a une seule liste, construite par ses tuteurs : les élèves y choisissent ce qu’ils veulent travailler en réservant, et les tuteurs y cochent les notions vues dans les fiches. Avant d’ajouter, vérifie qu’elle n’existe pas sous un autre nom. Un doublon se corrige avec « Fusionner ».</p>
+  </div>
+
+  {% if subjects is empty %}
+    <p class="empty">Tu n’es tuteur dans aucune matière. Coche tes matières dans ton <a href="{{ path('app_profile') }}">profil</a> pour compléter leurs listes.</p>
+  {% else %}
+    <div class="chips" role="list" aria-label="Matières">
+      {% for s in subjects %}
+        <a class="chip chip--solid" role="listitem" href="{{ path('app_notions', {subject: s.id}) }}" {{ s == subject ? 'aria-current="true"' }}>{{ s.name }}</a>
+      {% endfor %}
+    </div>
+
+    {% set active = notions|filter(n => not n.archived) %}
+    {% set archived = notions|filter(n => n.archived) %}
+
+    <section class="card">
+      <h2>Ajouter une notion en {{ subject.name }}</h2>
+      <form method="post" action="{{ path('app_notions', {subject: subject.id}) }}" class="stack" style="gap: 8px">
+        <div class="row">
+          <label class="visually-hidden" for="notion-name">Nom de la notion</label>
+          <input class="input grow" id="notion-name" name="name" maxlength="{{ nameMax }}" value="{{ newName }}" required placeholder="Nom de la notion" autocomplete="off" data-notion-new>
+          <button class="btn" type="submit">{{ ui.icon('plus') }}Ajouter</button>
+        </div>
+        <div class="notion-hint" data-notion-hint data-hint-mode="list" hidden aria-live="polite"></div>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token('notions') }}">
+      </form>
+      {% if similar %}
+        <form method="post" action="{{ path('app_notions', {subject: subject.id}) }}" class="card card--warning similar" role="alert">
+          <strong>Une notion proche existe déjà</strong>
+          <ul class="tags">{% for n in similar.similar %}<li>{{ n.name }}</li>{% endfor %}</ul>
+          <span class="small">Si c’est la même chose, garde celle qui existe. Sinon :</span>
+          <input type="hidden" name="name" value="{{ similar.name }}">
+          <input type="hidden" name="confirmed" value="1">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token('notions') }}">
+          <button class="btn btn--secondary btn--sm" type="submit">C’est différent : ajouter « {{ similar.name }} »</button>
+        </form>
+      {% endif %}
+    </section>
+
+    <section class="stack">
+      <div class="row row--between row--wrap">
+        <h2 class="section-title">{{ active|length }} notion{{ active|length > 1 ? 's' }} en {{ subject.name }}</h2>
+        {% if active|length > 6 %}
+          <div class="search-field search-field--sm">
+            {{ ui.icon('search') }}
+            <input class="input" type="search" placeholder="Chercher" aria-label="Chercher une notion" data-notion-filter>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if active is empty %}
+        <p class="empty">La liste est vide. Ajoute les notions du programme : les autres tuteurs de {{ subject.name }} s’en serviront aussi.</p>
+      {% else %}
+        <ul class="notion-list" data-notion-list>
+          {% for n in active %}
+            {% set uses = usage[n.id]|default(0) %}
+            {% set asked = asks[n.id]|default(0) %}
+            <li class="notion-row" data-key="{{ n.normalizedKey }}">
+              <details>
+                <summary>
+                  <span class="stack" style="gap: 0">
+                    <strong data-notion-name>{{ n.name }}</strong>
+                    <span class="tiny muted">
+                      {%- if uses or asked -%}
+                        {{ uses ? uses ~ ' fiche' ~ (uses > 1 ? 's') }}{{ uses and asked ? ' · ' }}{{ asked ? 'demandée ' ~ asked ~ ' fois' }}
+                      {%- else -%}jamais utilisée{%- endif -%}
+                      {{ n.createdBy ? ' · ajoutée par ' ~ n.createdBy.fullName }}</span>
+                  </span>
+                  <span class="notion-row__edit">{{ ui.icon('edit') }}<span class="visually-hidden">Modifier {{ n.name }}</span></span>
+                </summary>
+                <div class="notion-row__tools">
+                  <form method="post" action="{{ path('app_notion_rename', {id: n.id}) }}" class="row">
+                    <label class="visually-hidden" for="rename-{{ n.id }}">Nouveau nom</label>
+                    <input class="input grow" id="rename-{{ n.id }}" name="name" value="{{ n.name }}" maxlength="{{ nameMax }}" required>
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('notions') }}">
+                    <button class="btn btn--secondary btn--sm" type="submit">Renommer</button>
+                  </form>
+                  {% if active|length > 1 %}
+                    <form method="post" action="{{ path('app_notion_merge', {id: n.id}) }}" class="row" data-confirm="Fusionner ? Les fiches et demandes qui utilisent « {{ n.name }} » passeront sur la notion choisie, et « {{ n.name }} » disparaîtra.">
+                      <label class="visually-hidden" for="merge-{{ n.id }}">Fusionner dans</label>
+                      <select class="select grow" id="merge-{{ n.id }}" name="into" required>
+                        <option value="">C’est un doublon de…</option>
+                        {% for other in active|filter(o => o != n) %}<option value="{{ other.id }}">{{ other.name }}</option>{% endfor %}
+                      </select>
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token('notions') }}">
+                      <button class="btn btn--secondary btn--sm" type="submit">Fusionner</button>
+                    </form>
+                  {% endif %}
+                  {% set used = uses or asked %}
+                  <form method="post" action="{{ path('app_notion_remove', {id: n.id}) }}" data-confirm="{{ used ? 'Archiver « ' ~ n.name ~ ' » ? Elle ne sera plus proposée, mais restera sur les fiches et demandes existantes.' : 'Supprimer « ' ~ n.name ~ ' » ?' }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('notions') }}">
+                    <button class="btn btn--ghost btn--sm notion-row__danger" type="submit">{{ used ? 'Archiver (déjà utilisée)' : 'Supprimer' }}</button>
+                  </form>
+                </div>
+              </details>
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="small muted" data-filter-empty hidden>Aucune notion ne correspond.</p>
+      {% endif %}
+
+      {% if archived is not empty %}
+        <details class="card">
+          <summary style="cursor: pointer; font-weight: 600">Notions archivées · {{ archived|length }}</summary>
+          <ul class="list" style="list-style: none; padding: 0; margin: 8px 0 0">
+            {% for n in archived %}
+              <li class="row row--between">
+                <span>{{ n.name }} <span class="tiny muted">· {{ usage[n.id]|default(0) }} fiche{{ usage[n.id]|default(0) > 1 ? 's' }}</span></span>
+                <form method="post" action="{{ path('app_notion_restore', {id: n.id}) }}">
+                  <input type="hidden" name="_csrf_token" value="{{ csrf_token('notions') }}">
+                  <button class="btn btn--ghost btn--sm" type="submit">Proposer de nouveau</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}
