@@ -1,0 +1,111 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Planning{% endblock %}
+{% block importmap %}{{ importmap(adminMode ? ['app', 'planning-admin'] : 'app') }}{% endblock %}
+{% block body %}
+  {% set weekParam = week.monday|date('Y-m-d') %}
+  <div class="page-head">
+    <div class="row row--between row--wrap">
+      <h1>{{ adminMode ? 'Planning · mode admin' : 'Planning de la classe' }}</h1>
+      {% if is_granted('ROLE_ADMIN') %}
+        <a class="btn btn--sm {{ adminMode ? '' : 'btn--secondary' }}" href="{{ path('app_planning', adminMode ? {week: weekParam} : {week: weekParam, admin: 1}) }}">
+          {{ adminMode ? 'Quitter le mode admin' : 'Mode admin' }}</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="week-nav">
+    <a class="btn btn--icon" href="{{ path('app_planning', {week: week.previous, admin: adminMode ? 1 : null}) }}" aria-label="Semaine précédente">{{ ui.icon('left') }}</a>
+    <div class="stack" style="gap: 0; align-items: center">
+      <strong>{{ week.label }}</strong>
+      {% if not week.isCurrentWeek %}<a class="tiny" href="{{ path('app_planning', {admin: adminMode ? 1 : null}) }}">Revenir à cette semaine</a>{% endif %}
+    </div>
+    <a class="btn btn--icon" href="{{ path('app_planning', {week: week.next, admin: adminMode ? 1 : null}) }}" aria-label="Semaine suivante">{{ ui.icon('right') }}</a>
+  </div>
+
+  {% if adminMode %}
+    <p class="admin-banner">Touche un <strong>événement</strong> pour en faire un créneau de tutorat, ou une <strong>case libre</strong> pour en créer un. Le créneau ne dépend pas du nom de l’événement.</p>
+  {% else %}
+    <div class="legend" aria-hidden="true">
+      <span><i style="background: var(--course)"></i>Cours</span>
+      <span><i style="background: var(--accent)"></i>Tutorat</span>
+      <span><i style="background: var(--ink)"></i>Ta séance</span>
+      <span><i style="background: var(--accent-soft); border: 1.5px solid var(--accent)"></i>Tu es tuteur</span>
+    </div>
+  {% endif %}
+
+  <section class="week" aria-label="Semaine du {{ week.label }}" style="--hour: {{ pxPerHour }}px">
+    <span class="week__corner"></span>
+    {% for day in week.days %}
+      <div class="week__day {{ day.isToday ? 'week__day--today' }}"><span>{{ day.name }}</span><strong>{{ day.num }}</strong></div>
+    {% endfor %}
+
+    <div class="week__hours" style="height: {{ week.height }}px" aria-hidden="true">
+      {% for h in week.hours %}<span style="top: {{ (h - startHour) * pxPerHour }}px">{{ h }}h</span>{% endfor %}
+    </div>
+    {% for day in week.days %}
+      <div class="week__col" style="height: {{ week.height }}px" data-day="{{ day.date|date('Y-m-d') }}">
+        {% for cell in day.cells %}
+          <button type="button" class="cell" style="top: {{ cell.top }}px; height: {{ cell.height }}px" data-start="{{ cell.start }}"
+                  aria-label="Créer un créneau le {{ day.name }} {{ day.num }} à {{ cell.label }}"></button>
+        {% endfor %}
+        {% for b in day.blocks %}
+          {% set style = 'top: ' ~ b.top ~ 'px; height: ' ~ b.height ~ 'px; --i: ' ~ (loop.parent.loop.index0 * 3 + loop.index0) %}
+          {% if b.type == 'course' %}
+            {% if adminMode %}
+              <button type="button" class="block block--course" style="{{ style }}" data-start="{{ b.startLocal }}" data-end="{{ b.endLocal }}"
+                      data-room="{{ b.room }}" data-label="{{ b.label }}" aria-label="{{ b.label }}, {{ b.timeLabel }} : en faire un créneau"><span class="lbl-full">{{ b.label }}</span><span class="lbl-short" aria-hidden="true">{{ b.short }}</span></button>
+            {% else %}
+              <div class="block block--course" style="{{ style }}" title="{{ b.label }} · {{ b.timeLabel }}{{ b.room ? ' · ' ~ b.room }}"><span class="lbl-full">{{ b.label }}</span><span class="lbl-short" aria-hidden="true">{{ b.short }}</span></div>
+            {% endif %}
+          {% else %}
+            <a class="block block--slot block--{{ b.state }} {{ b.isPast ? 'block--past' }} {{ b.hasConflict ? 'block--conflict' }}" style="{{ style }}"
+               href="{{ path('app_slot', {id: b.id}) }}" data-slot-start="{{ b.slot.startAt|date('Y-m-d\\TH:i') }}" data-slot-end="{{ b.slot.endAt|date('Y-m-d\\TH:i') }}"
+               aria-label="Créneau de tutorat {{ b.timeLabel }} : {{ b.status }}"><strong>{{ b.label }}</strong>{{ b.sub }}</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </section>
+
+  {% if adminMode %}
+    <form method="post" action="{{ path('app_slot_create') }}" class="card card--accent" id="slot-form" data-px-per-hour="{{ pxPerHour }}" data-start-hour="{{ startHour }}">
+      <h2>Nouveau créneau de tutorat</h2>
+      <p class="muted small" id="slot-origin">Touche le planning, ou remplis les heures à la main.</p>
+      <div class="btn-row">
+        <div class="field"><label for="slot-start">Début</label><input class="input" type="datetime-local" step="900" id="slot-start" name="start" required></div>
+        <div class="field"><label for="slot-end">Fin</label><input class="input" type="datetime-local" step="900" id="slot-end" name="end" required></div>
+      </div>
+      <div class="row row--between">
+        <span class="small">Durée</span>
+        <span class="stepper">
+          <button type="button" class="btn btn--icon" data-step="-15" aria-label="15 minutes de moins">−15</button>
+          <output id="slot-duration">—</output>
+          <button type="button" class="btn btn--icon" data-step="15" aria-label="15 minutes de plus">+15</button>
+        </span>
+      </div>
+      <div class="field"><label for="slot-room">Salle <span class="muted">(facultatif)</span></label><input class="input" id="slot-room" name="room" maxlength="80" placeholder="Moho 1.2"></div>
+      <p class="errors" id="slot-warning" hidden></p>
+      <input type="hidden" name="week" value="{{ weekParam }}">
+      <input type="hidden" name="from_event" id="slot-from-event" value="0">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token('slot_admin') }}">
+      <button class="btn btn--block" type="submit">{{ ui.icon('plus') }}Créer le créneau</button>
+    </form>
+  {% endif %}
+
+  <section class="stack">
+    <h2 class="section-title">Créneaux de tutorat de la semaine</h2>
+    {% for s in week.slots %}
+      <a class="slot-row" href="{{ path('app_slot', {id: s.id}) }}">
+        <span class="grow stack" style="gap: 2px">
+          <strong>{{ ui.slot_when(s.slot) }}</strong>
+          <span class="muted small">{{ s.status }}{{ s.room ? ' · ' ~ s.room }}</span>
+          {% if s.hasConflict %}<span class="tiny" style="color: var(--warning); font-weight: 600">Un cours tombe sur ce créneau : {{ s.slot.conflictNote }}</span>{% endif %}
+        </span>
+        <span class="badge {{ s.state == 'open' ? 'badge--info' : (s.state == 'mine' ? 'badge--muted' : 'badge--warning') }}">{{ s.state == 'open' ? (s.isPast ? 'Passé' : 'Réserver') : (s.state == 'mine' ? 'Voir' : 'Répondre') }}</span>
+      </a>
+    {% else %}
+      <p class="empty">Aucun créneau de tutorat cette semaine.{% if is_granted('ROLE_ADMIN') and not adminMode %} Passe en mode admin pour en créer.{% endif %}</p>
+    {% endfor %}
+  </section>
+{% endblock %}
