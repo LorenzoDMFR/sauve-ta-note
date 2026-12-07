@@ -1,0 +1,72 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Fiches de séance{% endblock %}
+{% block body %}
+  <div class="page-head">
+    <p class="kicker">Après chaque séance</p>
+    <h1>Fiches de séance</h1>
+  </div>
+
+  {% if toFill is not empty %}
+    <section class="stack">
+      <h2 class="section-title">À remplir · {{ toFill|length }}</h2>
+      <div class="list">
+        {% for row in toFill %}
+          {% set r = row.request %}
+          <a class="card card--accent cover todo-card" href="{{ path('app_report_fill', {id: r.id}) }}">
+            <div class="row row--between" style="align-items: flex-start">
+              <div class="row">
+                <span class="avatar avatar--sm">{{ r.tutee.initials }}</span>
+                <div class="stack" style="gap: 0">
+                  <strong>{{ r.subject.name }}</strong>
+                  <span class="muted small">avec {{ r.tutee.fullName }}</span>
+                </div>
+              </div>
+              {{ ui.report_badge('missing') }}
+            </div>
+            <div class="row row--between row--wrap">
+              <span class="muted small">{{ ui.slot_when(r.slot) }}</span>
+              <span class="todo-card__cta">Remplir la fiche {{ ui.icon('right') }}</span>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <div class="stat-row">
+    <div class="stat">
+      <span class="stat__label">Tutorat donné</span>
+      <span class="stat__value">{{ givenSummary.tutorMinutes|duration }}</span>
+      <span class="stat__hint">{{ givenSummary.sessions }} séance{{ givenSummary.sessions > 1 ? 's' }} · {{ givenSummary.tutees }} élève{{ givenSummary.tutees > 1 ? 's' }}</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Tutorat reçu</span>
+      <span class="stat__value">{{ receivedSummary.tuteeMinutes|duration }}</span>
+      <span class="stat__hint">{{ receivedSummary.sessions }} séance{{ receivedSummary.sessions > 1 ? 's' }}</span>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Type de séances">
+    <a href="{{ path('app_reports', {tab: 'given'}) }}" {{ tab == 'given' ? 'aria-current="page"' }}>Données{{ given|length ? ' · ' ~ given|length }}</a>
+    <a href="{{ path('app_reports', {tab: 'received'}) }}" {{ tab == 'received' ? 'aria-current="page"' }}>Reçues{{ received|length ? ' · ' ~ received|length }}</a>
+  </nav>
+
+  <div class="list">
+    {% for row in tab == 'given' ? given : received %}
+      {% include 'report/_card.html.twig' with {row: row, side: tab} %}
+    {% else %}
+      <p class="empty">
+        {% if tab == 'given' %}
+          {{ toFill is not empty ? 'Tes fiches remplies apparaîtront ici.' : (app.user.tutor ? 'Pas encore de séance donnée. Après chaque séance, sa fiche apparaît ici.' : 'Tu n’es tuteur dans aucune matière. Coche tes matières dans ton profil pour aider les autres.') }}
+        {% else %}
+          Pas encore de séance reçue. Après chaque séance, ton tuteur remplit une fiche : tu la retrouves ici.
+        {% endif %}
+      </p>
+    {% endfor %}
+  </div>
+
+  {% if app.user.tutor or is_granted('ROLE_ADMIN') %}
+    <a class="btn btn--secondary btn--block" href="{{ path('app_notions') }}">{{ ui.icon('tag') }}Les listes de notions de mes matières</a>
+  {% endif %}
+{% endblock %}

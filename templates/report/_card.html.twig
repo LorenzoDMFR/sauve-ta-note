@@ -1,0 +1,20 @@
+{% import '_macros.html.twig' as ui %}
+{# One past session and its report. "side" = given (I am the tutor) or received (I am the tutee). #}
+{% set r = row.request %}
+{% set other = side == 'given' ? r.tutee : r.tutor %}
+<a class="card cover report-card" href="{{ path('app_report_show', {id: r.id}) }}">
+  <div class="row row--between" style="align-items: flex-start">
+    <div class="row">
+      <span class="avatar avatar--sm">{{ other.initials }}</span>
+      <div class="stack" style="gap: 0">
+        <strong>{{ r.subject.name }}</strong>
+        <span class="muted small">{{ side == 'given' ? 'avec ' ~ other.fullName : other.fullName ~ ', ton tuteur' }}</span>
+      </div>
+    </div>
+    {{ ui.report_badge(row.state, side) }}
+  </div>
+  <span class="muted small">{{ ui.slot_when(r.slot) }}{{ row.state != 'absent' ? ' · ' ~ row.minutes|duration }}</span>
+  {% if row.report and row.report.notions is not empty %}
+    {{ ui.notion_tags(row.report.notions, 4) }}
+  {% endif %}
+</a>

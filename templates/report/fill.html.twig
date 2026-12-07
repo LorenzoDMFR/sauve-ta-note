@@ -1,0 +1,116 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Fiche · {{ session.subject.name }}{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block importmap %}{{ importmap(['app', 'notion-picker']) }}{% endblock %}
+{% block body %}
+  {% set subject = session.subject %}
+  {% set tutee = session.tutee %}
+  <a class="btn btn--icon" href="{{ report ? path('app_report_show', {id: session.id}) : path('app_reports') }}" aria-label="Retour">{{ ui.icon('left') }}</a>
+
+  <section class="card card--blue report-head">
+    <span class="report-head__kicker">{{ report ? 'Modifier la fiche' : 'Fiche de séance' }}</span>
+    <h1>{{ subject.name }}</h1>
+    <span>avec {{ tutee.fullName }} · {{ ui.slot_when(session.slot) }}</span>
+  </section>
+
+  {% if errors %}<div class="errors" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  {% if notice %}<p class="flash flash--success" role="status">{{ notice }}</p>{% endif %}
+
+  <form method="post" class="stack report-form" id="report-form">
+    {# Enter in a text field adds the typed notion; it never saves the form by accident. #}
+    <button type="submit" name="action" value="enter" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
+
+    <section class="card">
+      <h2>La séance</h2>
+      <fieldset class="segmented">
+        <legend class="label">{{ tutee.firstName }} était là ?</legend>
+        <label><input type="radio" name="absent" value="0" {{ not form.absent ? 'checked' }}>Oui, séance faite</label>
+        <label><input type="radio" name="absent" value="1" {{ form.absent ? 'checked' }}>Non, absence</label>
+      </fieldset>
+      <div class="field if-present">
+        <label for="minutes">Durée réelle</label>
+        <select class="select" id="minutes" name="minutes">
+          {% for m in durations %}<option value="{{ m }}" {{ form.minutes == m ? 'selected' }}>{{ m|duration }}</option>{% endfor %}
+        </select>
+        <span class="help">Créneau prévu : {{ session.slot.durationMinutes|duration }}.</span>
+      </div>
+      <p class="small muted if-absent">L’absence est notée, la séance ne compte pas dans les heures. Tu peux ajouter un mot ci-dessous.</p>
+    </section>
+
+    <section class="card if-present" aria-labelledby="notions-title">
+      <div class="row row--between">
+        <h2 id="notions-title">Notions vues</h2>
+        <span class="badge badge--info" data-notion-count>{{ form.notions|length }} cochée{{ form.notions|length > 1 ? 's' }}</span>
+      </div>
+      <p class="small muted">Liste commune à tous les tuteurs de {{ subject.name }}. Coche ce que vous avez travaillé.</p>
+      {% if session.notions is not empty %}
+        <p class="small asked-hint"><span class="asked-dot" aria-hidden="true"></span>{{ tutee.firstName }} avait demandé : {{ session.notions|map(n => n.name)|join(', ') }}.{{ not report ? (session.notions|length > 1 ? ' Elles sont pré-cochées.' : ' Elle est pré-cochée.') }}</p>
+      {% endif %}
+
+      {% if offered|length > 6 %}
+        <div class="search-field">
+          {{ ui.icon('search') }}
+          <input class="input" type="search" placeholder="Chercher une notion" aria-label="Chercher une notion" data-notion-filter>
+        </div>
+      {% endif %}
+
+      {% if offered is not empty %}
+        <div class="chips notion-chips" data-notion-list>
+          {% for n in offered %}
+            <label class="chip {{ n.id in asked ? 'chip--asked' }}" data-key="{{ n.normalizedKey }}">
+              <input type="checkbox" name="notions[]" value="{{ n.id }}" {{ n.id in form.notions ? 'checked' }}><span data-notion-name>{{ n.name }}</span>
+              {%- if n.id in asked %}<span class="asked-dot" title="Demandée à la réservation"><span class="visually-hidden">(demandée)</span></span>{% endif -%}
+              {%- if usage[n.id]|default(0) > 0 %}<span class="chip__count" title="Utilisée dans {{ usage[n.id] }} fiche{{ usage[n.id] > 1 ? 's' }}">{{ usage[n.id] }}</span>{% endif -%}
+            </label>
+          {% endfor %}
+        </div>
+        <p class="small muted" data-filter-empty hidden>Aucune notion ne correspond.{{ canManage ? ' Ajoute-la ci-dessous.' }}</p>
+      {% else %}
+        <p class="empty">Aucune notion en {{ subject.name }} pour l’instant.{{ canManage ? ' Ajoute la première ci-dessous : elle servira aux autres tuteurs.' }}</p>
+      {% endif %}
+
+      {% if canManage %}
+        <div class="add-notion">
+          <label class="label" for="new_notion">Il manque une notion ?</label>
+          <div class="row">
+            <input class="input grow" id="new_notion" name="new_notion" maxlength="80" value="{{ form.newNotion }}" placeholder="Nom de la notion" autocomplete="off" data-notion-new>
+            <button class="btn btn--secondary" type="submit" name="action" value="add">{{ ui.icon('plus') }}Ajouter</button>
+          </div>
+          <div class="notion-hint" data-notion-hint hidden aria-live="polite"></div>
+        </div>
+      {% else %}
+        <p class="tiny muted">Seuls les tuteurs de {{ subject.name }} peuvent compléter cette liste.</p>
+      {% endif %}
+
+      {% if similar %}
+        <div class="card card--warning similar" role="alert">
+          <strong>Une notion proche existe déjà</strong>
+          <span class="small">Tu voulais dire :</span>
+          <div class="chips">
+            {% for n in similar.similar %}
+              <button class="chip" type="submit" name="pick" value="{{ n.id }}">{{ ui.icon('check') }}{{ n.name }}</button>
+            {% endfor %}
+          </div>
+          <button class="btn btn--ghost btn--sm" type="submit" name="action" value="add_confirmed">Non, c’est différent : ajouter « {{ similar.name }} »</button>
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Avant<span class="if-present"> / après</span> <span class="muted small" style="font-family: var(--font); font-weight: 400">facultatif</span></h2>
+      <div class="field">
+        <label for="before">Avant la séance</label>
+        <textarea class="textarea" id="before" name="before" maxlength="{{ textMax }}" placeholder="Ex. : bloquait sur le passage par adresse, confondait * et &amp;">{{ form.before }}</textarea>
+      </div>
+      <div class="field if-present">
+        <label for="after">Après la séance</label>
+        <textarea class="textarea" id="after" name="after" maxlength="{{ textMax }}" placeholder="Ex. : sait écrire une fonction swap. À revoir : les tableaux de pointeurs.">{{ form.after }}</textarea>
+      </div>
+    </section>
+
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('report_' ~ session.id) }}">
+    <button class="btn btn--block" type="submit" name="action" value="save">{{ ui.icon('check') }}{{ report ? 'Enregistrer les changements' : 'Enregistrer la fiche' }}</button>
+    <p class="tiny muted" style="text-align: center">Visible par toi, {{ tutee.firstName }} et les admins.</p>
+  </form>
+{% endblock %}

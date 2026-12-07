@@ -1,0 +1,59 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Fiche · {{ session.subject.name }}{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block body %}
+  {% set iAmTutor = session.tutor == app.user %}
+  <a class="btn btn--icon" href="{{ path('app_reports', {tab: iAmTutor ? 'given' : 'received'}) }}" aria-label="Retour aux fiches">{{ ui.icon('left') }}</a>
+
+  <section class="card card--blue report-head">
+    <span class="report-head__kicker">Fiche de séance</span>
+    <h1>{{ session.subject.name }}</h1>
+    <span>{{ ui.slot_when(session.slot, true)|capitalize }}</span>
+    <div class="report-head__people">
+      <span><span class="muted">Tuteur</span> {{ session.tutor.fullName }}</span>
+      <span><span class="muted">Élève</span> {{ session.tutee.fullName }}</span>
+    </div>
+  </section>
+
+  {% if session.notions is not empty or (session.message and (iAmTutor or session.tutee == app.user)) %}
+    <section class="card asked">
+      <span class="asked__label">Demandé à la réservation</span>
+      {% if session.notions is not empty %}<ul class="tags tags--asked">{% for n in session.notions %}<li>{{ n.name }}</li>{% endfor %}</ul>{% endif %}
+      {% if session.message and (iAmTutor or session.tutee == app.user) %}<p class="quote">« {{ session.message }} »</p>{% endif %}
+    </section>
+  {% endif %}
+
+  {% if not report %}
+    <p class="empty">{{ canFill ? 'Tu n’as pas encore rempli cette fiche.' : (iAmTutor ? 'La fiche se remplit une fois la séance terminée.' : 'Le tuteur n’a pas encore rempli la fiche de cette séance.') }}</p>
+    {% if canFill %}<a class="btn btn--block" href="{{ path('app_report_fill', {id: session.id}) }}">Remplir la fiche</a>{% endif %}
+  {% else %}
+    {% if report.tuteeAbsent %}
+      <div class="card card--warning">
+        <strong>Absence</strong>
+        <span class="small">Absence de {{ session.tutee.firstName }} à cette séance : elle ne compte pas dans les heures.</span>
+      </div>
+    {% else %}
+      <section class="card">
+        <div class="row row--between">
+          <h2>Notions vues</h2>
+          <span class="badge badge--info">{{ report.durationMinutes|duration }}</span>
+        </div>
+        {{ ui.notion_tags(report.notions) }}
+      </section>
+    {% endif %}
+
+    {% if report.before or report.after %}
+      <section class="card">
+        <h2>Avant / après</h2>
+        <div class="before-after">
+          {% if report.before %}<div class="before-after__item"><span class="label">Avant la séance</span><p>{{ report.before }}</p></div>{% endif %}
+          {% if report.after %}<div class="before-after__item before-after__item--after"><span class="label">Après la séance</span><p>{{ report.after }}</p></div>{% endif %}
+        </div>
+      </section>
+    {% endif %}
+
+    <p class="tiny muted">Remplie le {{ report.submittedAt|format_datetime(pattern: 'd MMMM à HH:mm', locale: 'fr') }}{{ report.updatedAt ? ', modifiée le ' ~ report.updatedAt|format_datetime(pattern: 'd MMMM à HH:mm', locale: 'fr') }}. Visible par le tuteur, l’élève et les admins.</p>
+    {% if canFill %}<a class="btn btn--secondary btn--block" href="{{ path('app_report_fill', {id: session.id}) }}">{{ ui.icon('edit') }}Modifier la fiche</a>{% endif %}
+  {% endif %}
+{% endblock %}
