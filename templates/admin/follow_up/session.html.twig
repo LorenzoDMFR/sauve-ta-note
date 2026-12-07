@@ -1,0 +1,89 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% import 'admin/follow_up/_macros.html.twig' as fu %}
+{% block page_title %}Séance · {{ session.subject.name }}{% endblock %}
+{% block content_title %}Séance de {{ session.subject.name }}{% endblock %}
+
+{% block main %}
+<div class="st-page">
+  <a class="st-back" href="{{ path('admin_follow_up_index', {view: 'sessions'}) }}"><i class="fa fa-arrow-left"></i> Toutes les séances</a>
+
+  <div class="st-grid2 st-grid2--wide-left">
+    <section class="st-card">
+      <div class="st-card__head">
+        <h2>{{ session.slot.startAt|format_datetime(pattern: 'EEEE d MMMM yyyy', locale: 'fr')|capitalize }}</h2>
+        {{ fu.state_badge(report ? (report.tuteeAbsent ? 'absent' : 'filled') : 'missing') }}
+      </div>
+      <dl class="st-facts" style="margin-top: 12px">
+        <dt>Horaire</dt><dd>{{ session.slot.startAt|date('G\\hi') }} – {{ session.slot.endAt|date('G\\hi') }}{{ session.effectivePlace ? ' · ' ~ session.effectivePlace }}</dd>
+        <dt>Tuteur</dt><dd><a class="st-person" href="{{ path('admin_follow_up_person', {id: session.tutor.id}) }}">{{ session.tutor.fullName }}</a></dd>
+        <dt>Élève</dt><dd><a class="st-person" href="{{ path('admin_follow_up_person', {id: session.tutee.id}) }}">{{ session.tutee.fullName }}</a></dd>
+        <dt>Statut</dt><dd>{{ session.status.label }}{{ session.slot.cancelled ? ' · créneau supprimé' }}</dd>
+        {% if report and not report.tuteeAbsent %}
+          <dt>Durée réelle</dt><dd>{{ report.durationMinutes|duration }} <span class="st-muted small">(créneau de {{ session.slot.durationMinutes|duration }})</span></dd>
+        {% endif %}
+      </dl>
+    </section>
+
+    <section class="st-card">
+      <div class="st-card__head"><h2>Historique</h2></div>
+      <ol class="st-timeline" style="margin-top: 10px">
+        <li>Demande envoyée<small>{{ session.createdAt|format_datetime(pattern: 'd MMM yyyy à HH:mm', locale: 'fr') }}</small></li>
+        {% if session.answeredAt %}
+          <li class="{{ session.status.value in ['accepted', 'done'] ? 'is-good' : 'is-warn' }}">{{ session.status.value in ['accepted', 'done'] ? 'Acceptée' : 'Refusée' }} par le tuteur<small>{{ session.answeredAt|format_datetime(pattern: 'd MMM yyyy à HH:mm', locale: 'fr') }}</small></li>
+        {% endif %}
+        <li>Séance<small>{{ session.slot.startAt|format_datetime(pattern: 'd MMM yyyy', locale: 'fr') }}, {{ session.slot.startAt|date('G\\hi') }} – {{ session.slot.endAt|date('G\\hi') }}</small></li>
+        {% if session.reportReminders > 0 %}
+          <li class="is-warn">{{ session.reportReminders }} rappel{{ session.reportReminders > 1 ? 's' }} envoyé{{ session.reportReminders > 1 ? 's' }} au tuteur<small>dernier le {{ session.reportRemindedAt|format_datetime(pattern: 'd MMM yyyy', locale: 'fr') }}</small></li>
+        {% endif %}
+        {% if report %}
+          <li class="is-good">Fiche remplie<small>{{ report.submittedAt|format_datetime(pattern: 'd MMM yyyy à HH:mm', locale: 'fr') }}{{ report.updatedAt ? ', modifiée le ' ~ report.updatedAt|format_datetime(pattern: 'd MMM à HH:mm', locale: 'fr') }}</small></li>
+        {% else %}
+          <li class="is-muted">Fiche pas encore remplie</li>
+        {% endif %}
+      </ol>
+    </section>
+  </div>
+
+  <section class="st-card">
+    <div class="st-card__head"><h2>Notions</h2></div>
+    <div class="st-grid2" style="margin-top: 10px">
+      <div>
+        <h3 class="st-subject">Demandées en réservant</h3>
+        {% if session.notions is not empty %}
+          <ul class="st-tags st-tags--asked st-tags--lg">{% for n in session.notions %}<li>{{ n.name }}</li>{% endfor %}</ul>
+        {% else %}
+          <p class="st-muted small" style="margin: 0">Aucune : l’élève a seulement écrit un message (privé, entre l’élève et le tuteur).</p>
+        {% endif %}
+      </div>
+      <div>
+        <h3 class="st-subject">Vues pendant la séance</h3>
+        {% if report and not report.tuteeAbsent %}
+          <ul class="st-tags st-tags--lg">{% for n in report.notions %}<li class="{{ n.id in asked ? 'is-match' }}" {% if n.id in asked %}title="Elle avait été demandée"{% endif %}>{{ n.name }}</li>{% endfor %}</ul>
+          {% set missed = session.notions|filter(n => n.id not in seen) %}
+          {% if asked is not empty %}
+            <p class="st-note">{{ missed is empty ? 'Tout ce qui était demandé a été travaillé.' : 'Demandé mais pas travaillé : ' ~ missed|map(n => n.name)|join(', ') ~ '.' }}</p>
+          {% endif %}
+        {% elseif report %}
+          <p class="st-muted small" style="margin: 0">Absence de l’élève : pas de notion.</p>
+        {% else %}
+          <p class="st-muted small" style="margin: 0">En attente de la fiche du tuteur.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {% if report %}
+    <section class="st-card">
+      <div class="st-card__head"><h2>Avant / après</h2></div>
+      {% if report.before or report.after %}
+        <div class="st-ba" style="margin-top: 10px">
+          <div><span class="label">Avant la séance</span>{{ report.before ?? '—' }}</div>
+          <div class="after"><span class="label">Après la séance</span>{{ report.after ?? '—' }}</div>
+        </div>
+      {% else %}
+        <p class="st-note" style="margin: 0">Le tuteur n’a pas laissé de commentaire.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% import 'admin/follow_up/_macros.html.twig' as fu %}
+{% import 'admin/_ui.html.twig' as ui %}
+{% block page_title %}Suivi du tutorat{% endblock %}
+{% block content_title %}Suivi du tutorat{% endblock %}
+
+{% block main %}
+<div class="st-page">
+  {% include 'admin/_filters.html.twig' with {
+    route: 'admin_follow_up_index',
+    params: {view: view}|merge(state ? {state: state} : {}),
+    filter: filter,
+    subjects: subjects,
+    export: path('admin_follow_up_export', filter.query|merge(state ? {state: state} : {})),
+  } %}
+
+  {% include 'admin/_alerts.html.twig' with {alerts: alerts, query: filter.query} %}
+
+  <div class="st-tiles">
+    {{ ui.tile('Heures données', summary.tutorMinutes|duration, 'un créneau à plusieurs compte une fois', trends.minutes, 'clock', 'good') }}
+    {{ ui.tile('Séances', summary.sessions, summary.tuteeMinutes|duration ~ ' reçues par les élèves', trends.sessions, 'calendar-check') }}
+    {{ ui.tile('Élèves aidés', summary.tutees, 'par ' ~ summary.tutors ~ ' tuteur' ~ (summary.tutors > 1 ? 's'), trends.tutees, 'user-graduate') }}
+    {{ ui.tile('Fiches remplies', summary.fillRate is null ? '—' : summary.fillRate ~ ' %', summary.missing ~ ' manquante' ~ (summary.missing > 1 ? 's'), trends.fillRate, 'clipboard-check', summary.missing > 0 ? 'warn' : 'good', path('admin_follow_up_index', filter.query|merge({view: 'sessions', state: 'missing'}))) }}
+    {{ ui.tile('Absences', summary.absent, 'séances réservées manquées', trends.absent, 'user-clock', 'neutral', path('admin_follow_up_index', filter.query|merge({view: 'sessions', state: 'absent'}))) }}
+  </div>
+  <p class="st-note" style="margin-top: -8px">{{ previousLabel ? '▲ ▼ : évolution par rapport ' ~ previousLabel ~ '. ' }}Séances passées uniquement : la durée vient de la fiche, ou du créneau si la fiche manque.</p>
+
+  <div class="st-grid2 st-grid2--wide-left">
+    <section class="st-card" aria-labelledby="st-weeks">
+      <div class="st-card__head"><h2 id="st-weeks">Heures de tutorat par semaine</h2></div>
+      <p class="sub">Temps donné par les tuteurs, d’après les fiches. Survole une colonne pour le détail.</p>
+      {{ ui.column_chart(weekChart, 'Heures de tutorat par semaine') }}
+    </section>
+    <section class="st-card" aria-labelledby="st-reports">
+      <div class="st-card__head"><h2 id="st-reports">Fiches de séance</h2></div>
+      <p class="sub">Une fiche par élève et par séance, remplie par le tuteur. Une absence est une fiche remplie.</p>
+      {{ ui.report_meter(summary) }}
+      {% if summary.missing > 0 %}
+        <p style="margin: 16px 0 0"><a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_index', filter.query|merge({view: 'sessions', state: 'missing'})) }}">Voir les {{ summary.missing }} fiche{{ summary.missing > 1 ? 's' }} manquante{{ summary.missing > 1 ? 's' }}</a></p>
+      {% endif %}
+    </section>
+  </div>
+
+  <nav class="st-views" aria-label="Vue">
+    {% for key, label in views %}
+      <a href="{{ path('admin_follow_up_index', filter.query|merge({view: key})) }}" {{ key == view ? 'aria-current="true"' }}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if view == 'tutors' %}
+    <section class="st-card">
+      <div class="st-card__head"><h2>Tuteurs</h2></div>
+      <p class="sub">{{ filter.subject ? 'Les tuteurs de ' ~ filter.subject.name : 'Tous les tuteurs' }}, du plus actif au moins actif. Clique sur un nom pour voir ses séances, ses élèves et les notions vues. Clique sur un titre de colonne pour trier.</p>
+      <div class="st-table-tools">
+        <div class="st-search"><i class="fa fa-magnifying-glass"></i><input type="search" placeholder="Chercher un tuteur" aria-label="Chercher un tuteur" data-table-search="#st-tutors"></div>
+        <span class="st-muted small">{{ tutors|length }} tuteur{{ tutors|length > 1 ? 's' }}</span>
+      </div>
+      <div class="st-scroll">
+        <table class="table st-table" id="st-tutors" data-sortable>
+          <thead><tr><th data-sort="text">Tuteur</th><th>Matières</th><th class="num" data-sort="number">Séances</th><th class="num" data-sort="number">Élèves</th><th class="num" data-sort="number">Heures</th><th class="num" data-sort="number">Fiches</th><th class="num" data-sort="number">Absences</th><th data-sort="number">Dernière séance</th></tr></thead>
+          <tbody>
+          {% for t in tutors %}
+            <tr class="{{ t.sessions == 0 ? 'st-idle' }}">
+              <td data-value="{{ t.user.lastName }} {{ t.user.firstName }}"><a class="st-person st-who" href="{{ path('admin_follow_up_person', {id: t.user.id}|merge(filter.period.query)) }}"><span class="st-avatar">{{ t.user.initials }}</span>{{ t.user.fullName }}</a></td>
+              <td>{% if t.subjects %}<ul class="st-tags">{% for s in t.subjects %}<li>{{ s }}</li>{% endfor %}</ul>{% else %}<span class="text-muted small">plus tuteur</span>{% endif %}</td>
+              <td class="num">{{ t.sessions }}</td>
+              <td class="num">{{ t.tutees }}</td>
+              <td class="num" data-value="{{ t.minutes }}">{{ ui.inline_bar(t.minutes, maxTutorMinutes, t.minutes|duration) }}</td>
+              <td class="num" data-value="{{ t.fillRate ?? 101 }}">
+                {% if t.fillRate is null %}<span class="text-muted">—</span>
+                {% else %}<span class="st-rate {{ t.missing > 0 ? 'st-rate--low' }}">{{ t.fillRate }} %</span>{% if t.missing %}<br><small class="st-warn">{{ t.missing }} manquante{{ t.missing > 1 ? 's' }}</small>{% endif %}{% endif %}
+              </td>
+              <td class="num">{{ t.absent }}</td>
+              <td data-value="{{ t.last ? t.last|date('U') : 0 }}">{{ t.last ? t.last|format_datetime(pattern: 'd MMM yyyy', locale: 'fr') : '—' }}</td>
+            </tr>
+          {% else %}
+            <tr data-empty><td colspan="8" class="text-muted">Personne ne s’est encore déclaré tuteur{{ filter.subject ? ' en ' ~ filter.subject.name }}.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="st-note" id="st-tutors-none" hidden>Aucun tuteur ne correspond.</p>
+      </div>
+    </section>
+
+  {% elseif view == 'tutees' %}
+    <section class="st-card">
+      <div class="st-card__head"><h2>Élèves aidés</h2></div>
+      <p class="sub">Les élèves qui ont eu au moins une séance sur la période, avec le temps reçu par matière.</p>
+      <div class="st-table-tools">
+        <div class="st-search"><i class="fa fa-magnifying-glass"></i><input type="search" placeholder="Chercher un élève" aria-label="Chercher un élève" data-table-search="#st-tutees"></div>
+        <span class="st-muted small">{{ tutees|length }} élève{{ tutees|length > 1 ? 's' }}</span>
+      </div>
+      <div class="st-scroll">
+        <table class="table st-table" id="st-tutees" data-sortable>
+          <thead><tr><th data-sort="text">Élève</th><th class="num" data-sort="number">Séances</th><th class="num" data-sort="number">Heures</th><th>Par matière</th><th class="num" data-sort="number">Absences</th><th data-sort="number">Dernière séance</th></tr></thead>
+          <tbody>
+          {% for t in tutees %}
+            <tr>
+              <td data-value="{{ t.user.lastName }} {{ t.user.firstName }}"><a class="st-person st-who" href="{{ path('admin_follow_up_person', {id: t.user.id}|merge(filter.period.query)) }}"><span class="st-avatar">{{ t.user.initials }}</span>{{ t.user.fullName }}</a></td>
+              <td class="num">{{ t.sessions }}</td>
+              <td class="num" data-value="{{ t.minutes }}">{{ ui.inline_bar(t.minutes, maxTuteeMinutes, t.minutes|duration) }}</td>
+              <td><ul class="st-tags">{% for name, minutes in t.subjects %}<li>{{ name }} · {{ minutes|duration }}</li>{% endfor %}</ul></td>
+              <td class="num {{ t.absent > 0 ? 'st-warn fw-bold' }}">{{ t.absent }}</td>
+              <td data-value="{{ t.last|date('U') }}">{{ t.last|format_datetime(pattern: 'd MMM yyyy', locale: 'fr') }}</td>
+            </tr>
+          {% else %}
+            <tr data-empty><td colspan="6" class="text-muted">Aucune séance sur cette période.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <p class="st-note" id="st-tutees-none" hidden>Aucun élève ne correspond.</p>
+      </div>
+    </section>
+
+  {% elseif view == 'notions' %}
+    {% if notions is empty %}
+      <section class="st-card"><p class="st-empty">Aucune fiche ni demande avec des notions sur cette période.</p></section>
+    {% else %}
+      <section class="st-card">
+        <div class="st-card__head"><h2>Notions par matière</h2></div>
+        <p class="sub">Vues : cochées dans les fiches. Demandées : cochées par les élèves en réservant (séances passées). Une notion demandée mais jamais vue reste à travailler.</p>
+        {{ fu.notion_legend() }}
+        <div class="st-grid2">
+          {% for block in notions %}
+            <div>
+              <h3 class="st-subject">{{ block.subject }} <span class="st-muted" style="font-weight: 400; font-size: .82rem">· {{ block.reports }} fiche{{ block.reports > 1 ? 's' }}</span></h3>
+              {{ fu.notion_bars(block.notions) }}
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+  {% else %}
+    <section class="st-card">
+      <div class="st-card__head">
+        <h2>{{ state ? states[state] : 'Toutes les séances' }}</h2>
+        <nav class="st-seg" aria-label="Filtrer les fiches">
+          <a href="{{ path('admin_follow_up_index', filter.query|merge({view: 'sessions'})) }}" {{ state is null ? 'aria-current="true"' }}>Toutes · {{ summary.sessions }}</a>
+          {% for key, label in states %}
+            <a href="{{ path('admin_follow_up_index', filter.query|merge({view: 'sessions', state: key})) }}" {{ state == key ? 'aria-current="true"' }}>{{ label }} · {{ stateCounts[key]|default(0) }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+      <p class="sub">Les plus récentes d’abord. Ouvre une séance pour lire sa fiche. Les notions en orange sont celles demandées en réservant (pas encore de fiche).</p>
+      {{ fu.sessions_table(rows, filter.period.query) }}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

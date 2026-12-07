@@ -1,0 +1,102 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% import 'admin/follow_up/_macros.html.twig' as fu %}
+{% import 'admin/_ui.html.twig' as ui %}
+{% block page_title %}{{ person.fullName }} · suivi{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block main %}
+<div class="st-page">
+  <a class="st-back" href="{{ path('admin_follow_up_index', filter.query) }}"><i class="fa fa-arrow-left"></i> Suivi du tutorat</a>
+
+  <section class="st-card st-person-head">
+    <span class="st-avatar st-avatar--lg">{{ person.initials }}</span>
+    <div>
+      <h1>{{ person.fullName }}</h1>
+      <div class="meta">
+        <a href="mailto:{{ person.email }}">{{ person.email }}</a>
+        {% if person.admin %}<span>admin</span>{% endif %}
+        {% if person.paused %}<span class="st-warn">tutorat en pause</span>{% endif %}
+        {% if not person.active %}<span class="st-warn">compte suspendu</span>{% endif %}
+      </div>
+      {% if person.tutorSubjects is not empty %}
+        <ul class="st-tags" style="margin-top: 8px">{% for s in person.tutorSubjects %}<li>Tuteur · {{ s.name }}</li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+    <span class="st-spacer"></span>
+    <a class="st-btn" href="{{ path('admin_follow_up_export', filter.query|merge({person: person.id})) }}"><i class="fa fa-file-csv"></i> Ses séances (CSV)</a>
+  </section>
+
+  {% include 'admin/_filters.html.twig' with {route: 'admin_follow_up_person', params: {id: person.id}, filter: filter, subjects: null} %}
+
+  {% if tutor.rows is empty and tutee.rows is empty %}
+    <section class="st-card"><p class="st-empty">Aucune séance sur cette période, ni comme tuteur ni comme élève.</p></section>
+  {% endif %}
+
+  {% for side in ['tutor', 'tutee'] %}
+    {% set data = side == 'tutor' ? tutor : tutee %}
+    {% if data.rows is not empty %}
+      {% set s = data.summary %}
+      <h2 class="st-section-title"><i class="fa fa-{{ side == 'tutor' ? 'chalkboard-user' : 'user-graduate' }}"></i> {{ side == 'tutor' ? 'Comme tuteur' : 'Comme élève' }}</h2>
+      <div class="st-tiles">
+        {% if side == 'tutor' %}
+          {{ ui.tile('Heures données', s.tutorMinutes|duration, 'un créneau à plusieurs compte une fois', null, 'clock', 'good') }}
+          {{ ui.tile('Séances', s.sessions, s.tutees ~ ' élève' ~ (s.tutees > 1 ? 's') ~ ' différent' ~ (s.tutees > 1 ? 's'), null, 'calendar-check') }}
+          {{ ui.tile('Fiches remplies', s.fillRate ~ ' %', s.missing ~ ' manquante' ~ (s.missing > 1 ? 's'), null, 'clipboard-check', s.missing > 0 ? 'warn' : 'good') }}
+          {{ ui.tile('Absences', s.absent, 'de ses élèves', null, 'user-clock', 'neutral') }}
+        {% else %}
+          {{ ui.tile('Heures reçues', s.tuteeMinutes|duration, 'absences non comptées', null, 'clock', 'good') }}
+          {{ ui.tile('Séances', s.sessions, 'avec ' ~ s.tutors ~ ' tuteur' ~ (s.tutors > 1 ? 's'), null, 'calendar-check') }}
+          {{ ui.tile('Absences', s.absent, 'séances réservées manquées', null, 'user-clock', s.absent > 1 ? 'warn' : 'neutral', null, s.absent > 1 ? 'st-warn') }}
+        {% endif %}
+      </div>
+
+      <div class="st-grid2">
+        <section class="st-card">
+          <div class="st-card__head"><h2>Heures par semaine</h2></div>
+          <p class="sub">{{ side == 'tutor' ? 'Temps donné' : 'Temps reçu' }}, semaine par semaine.</p>
+          {{ ui.column_chart(data.chart, 'Heures par semaine ' ~ (side == 'tutor' ? 'comme tuteur' : 'comme élève')) }}
+        </section>
+        <section class="st-card">
+          <div class="st-card__head"><h2>Par matière</h2></div>
+          <p class="sub">{{ side == 'tutor' ? 'Temps donné dans chaque matière.' : 'Temps de tutorat reçu dans chaque matière.' }}</p>
+          {{ fu.subject_bars(data.subjects) }}
+          {% set people = side == 'tutor' ? data.tutees : data.tutors %}
+          <h3 class="st-subject" style="margin-top: 18px">{{ side == 'tutor' ? 'Ses élèves' : 'Ses tuteurs' }}</h3>
+          <ul class="st-alert-list">
+            {% for p in people %}
+              <li>
+                <span class="st-avatar">{{ p.user.initials }}</span>
+                <span class="st-alert__text"><a class="st-person" style="color: inherit; font-weight: 600" href="{{ path('admin_follow_up_person', {id: p.user.id}|merge(filter.period.query)) }}">{{ p.user.fullName }}</a>
+                  <small>{{ p.sessions }} séance{{ p.sessions > 1 ? 's' }} · {{ p.minutes|duration }}</small></span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      </div>
+
+      <section class="st-card">
+        <div class="st-card__head"><h2>{{ side == 'tutor' ? 'Notions travaillées' : 'Notions demandées et vues' }}</h2></div>
+        <p class="sub">{{ side == 'tutor' ? 'D’après ses fiches, et ce que ses élèves avaient demandé en réservant.' : 'Ce qui a été demandé en réservant, et ce que ses tuteurs ont noté dans les fiches.' }}</p>
+        {% if data.notions is empty %}
+          <p class="st-empty">Aucune notion notée pour l’instant.</p>
+        {% else %}
+          {{ fu.notion_legend() }}
+          <div class="st-grid2">
+            {% for block in data.notions %}
+              <div>
+                <h3 class="st-subject">{{ block.subject }}</h3>
+                {{ fu.notion_bars(block.notions, 8) }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="st-card">
+        <div class="st-card__head"><h2>Ses séances {{ side == 'tutor' ? 'données' : 'reçues' }}</h2></div>
+        {{ fu.sessions_table(data.rows, filter.period.query, side, 'st-sessions-' ~ side) }}
+      </section>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

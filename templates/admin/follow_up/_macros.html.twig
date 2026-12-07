@@ -1,0 +1,98 @@
+{# Pieces shared by the follow-up pages. #}
+
+{% macro state_badge(state) %}
+  {%- set labels = {filled: 'Remplie', missing: 'Manquante', absent: 'Absence'} -%}
+  <span class="st-badge st-badge--{{ state }}">{{ labels[state] }}</span>
+{%- endmacro %}
+
+{#
+  Notions of a subject: seen in reports (accent bar) and asked when booking (coral bar).
+  The longest bar takes 70 % of the track.
+#}
+{% macro notion_bars(notions, limit = 12) %}
+  {%- set max = max([1] | merge(notions|map(n => max(n.count, n.asked)))) -%}
+  <div class="st-bars" role="list">
+    {% for n in notions|slice(0, limit) %}
+      <div class="name" role="listitem">{{ n.name }}</div>
+      <div class="track" title="{{ n.name }} : vue dans {{ n.count }} fiche{{ n.count > 1 ? 's' }}, demandée {{ n.asked }} fois, {{ n.tutees }} élève{{ n.tutees > 1 ? 's' }}">
+        <span class="st-pair">
+          <span class="st-pair__row">{% if n.count %}<span class="bar" style="width: {{ (n.count / max * 70)|round(1) }}%"></span>{% endif %}<span class="val {{ n.count == 0 ? 'zero' }}">{{ n.count }} vue{{ n.count > 1 ? 's' }}</span></span>
+          {% if n.asked %}<span class="st-pair__row"><span class="bar bar--coral" style="width: {{ (n.asked / max * 70)|round(1) }}%"></span><span class="val"><small>{{ n.asked }} demande{{ n.asked > 1 ? 's' }}</small></span></span>{% endif %}
+        </span>
+      </div>
+    {% endfor %}
+  </div>
+  {% if notions|length > limit %}
+    <details class="st-note" style="margin-top: 10px">
+      <summary>{{ notions|length - limit }} autre{{ notions|length - limit > 1 ? 's' }} notion{{ notions|length - limit > 1 ? 's' }}</summary>
+      <ul class="st-tags" style="margin-top: 8px">{% for n in notions|slice(limit) %}<li>{{ n.name }} · {{ n.count }} vue{{ n.count > 1 ? 's' }}{{ n.asked ? ', ' ~ n.asked ~ ' demande' ~ (n.asked > 1 ? 's') }}</li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+{%- endmacro %}
+
+{% macro notion_legend() %}
+  <ul class="st-legend">
+    <li><i style="background: var(--st-accent)"></i>Vue en séance (fiches)</li>
+    <li><i style="background: var(--st-coral)"></i>Demandée en réservant</li>
+  </ul>
+{%- endmacro %}
+
+{# Minutes per subject as bars #}
+{% macro subject_bars(subjects) %}
+  {%- set max = max([1] | merge(subjects)) -%}
+  <div class="st-bars" role="list">
+    {% for name, minutes in subjects %}
+      <div class="name" role="listitem">{{ name }}</div>
+      <div class="track">
+        {% if minutes > 0 %}<span class="bar" style="width: {{ (minutes / max * 80)|round(1) }}%"></span>{% endif %}
+        <span class="val">{{ minutes|duration }}</span>
+      </div>
+    {% endfor %}
+  </div>
+{%- endmacro %}
+
+{#
+  Sessions with their report. "hide" = tutor or tutee, to leave out the column of the person shown.
+  id: table id, for the search field.
+#}
+{% macro sessions_table(rows, query, hide = null, id = 'st-sessions') %}
+  {% import _self as fu %}
+  <div class="st-table-tools">
+    <div class="st-search"><i class="fa fa-magnifying-glass"></i><input type="search" placeholder="Chercher un nom, une matière, une notion" aria-label="Chercher dans les séances" data-table-search="#{{ id }}"></div>
+    <span class="st-muted small">{{ rows|length }} séance{{ rows|length > 1 ? 's' }}</span>
+  </div>
+  <div class="st-scroll">
+    <table class="table st-table" id="{{ id }}" data-sortable>
+      <thead><tr>
+        <th data-sort="number">Date</th><th data-sort="text">Matière</th>
+        {% if hide != 'tutor' %}<th data-sort="text">Tuteur</th>{% endif %}
+        {% if hide != 'tutee' %}<th data-sort="text">Élève</th>{% endif %}
+        <th class="num" data-sort="number">Durée</th><th data-sort="text">Fiche</th><th>Notions</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for row in rows %}
+        {% set r = row.request %}
+        <tr>
+          <td class="text-nowrap" data-value="{{ r.slot.startAt|date('U') }}">{{ r.slot.startAt|format_datetime(pattern: 'EEE d MMM', locale: 'fr') }}<br><small class="text-muted">{{ r.slot.startAt|date('G\\hi') }} – {{ r.slot.endAt|date('G\\hi') }}</small></td>
+          <td>{{ r.subject.name }}</td>
+          {% if hide != 'tutor' %}<td><a class="st-person" href="{{ path('admin_follow_up_person', {id: r.tutor.id}|merge(query)) }}">{{ r.tutor.fullName }}</a></td>{% endif %}
+          {% if hide != 'tutee' %}<td><a class="st-person" href="{{ path('admin_follow_up_person', {id: r.tutee.id}|merge(query)) }}">{{ r.tutee.fullName }}</a></td>{% endif %}
+          <td class="num" data-value="{{ row.state == 'absent' ? 0 : row.minutes }}">{{ row.state == 'absent' ? '—' : row.minutes|duration }}</td>
+          <td>{{ fu.state_badge(row.state) }}</td>
+          <td>
+            {% if row.report and row.report.notions is not empty %}
+              <ul class="st-tags">{% for n in row.report.notions|slice(0, 3) %}<li>{{ n.name }}</li>{% endfor %}{% if row.report.notions|length > 3 %}<li class="muted">+{{ row.report.notions|length - 3 }}</li>{% endif %}</ul>
+            {% elseif r.notions is not empty %}
+              <ul class="st-tags st-tags--asked" title="Demandées en réservant">{% for n in r.notions|slice(0, 3) %}<li>{{ n.name }}</li>{% endfor %}{% if r.notions|length > 3 %}<li class="muted">+{{ r.notions|length - 3 }}</li>{% endif %}</ul>
+            {% else %}<span class="text-muted">—</span>{% endif %}
+          </td>
+          <td class="text-end"><a class="st-btn st-btn--sm" href="{{ path('admin_follow_up_session', {id: r.id}) }}">Ouvrir</a></td>
+        </tr>
+      {% else %}
+        <tr data-empty><td colspan="8" class="text-muted">Aucune séance sur cette période.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="st-note" id="{{ id }}-none" hidden>Aucune séance ne correspond.</p>
+  </div>
+{%- endmacro %}
