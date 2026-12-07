@@ -1,0 +1,22 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Connexion{% endblock %}
+{% block page_class %}page--narrow page--public{% endblock %}
+{% block body %}
+  <div style="padding-top: 12px">{{ ui.brand(path('app_home')) }}</div>
+  <div class="page-head">
+    <h1>Connexion</h1>
+    <p class="muted">Tape ton adresse de l’école : on t’envoie un code à 6 chiffres. Aucun mot de passe.</p>
+  </div>
+
+  <form method="post" action="{{ path('app_login') }}" class="stack" novalidate>
+    <div class="field">
+      <label for="email">Ton adresse ISEN</label>
+      <input class="input" id="email" name="email" type="email" inputmode="email" autocomplete="email" required autofocus
+             value="{{ email }}" placeholder="prenom.nom@{{ allowed_email_domain }}">
+    </div>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('login_request') }}">
+    <button class="btn btn--block" type="submit">Recevoir mon code</button>
+    <p class="tiny muted" style="text-align: center">En te connectant, tu acceptes les <a href="{{ path('app_terms') }}">conditions d’utilisation</a> et la <a href="{{ path('app_privacy') }}">politique de confidentialité</a>.</p>
+  </form>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
+{% block title %}Code de connexion{% endblock %}
+{% block page_class %}page--narrow page--public{% endblock %}
+{% block body %}
+  <a class="btn btn--icon" href="{{ path('app_login') }}" aria-label="Changer d’adresse">{{ ui.icon('left') }}</a>
+  <div class="page-head">
+    <h1>Vérifie tes mails</h1>
+    <p class="muted">Si l’adresse <strong>{{ email }}</strong> fait partie de la classe, un code à 6 chiffres vient de lui être envoyé. Il reste valable 10 minutes.</p>
+  </div>
+
+  <form method="post" action="{{ path('app_login_code') }}" class="stack">
+    <div class="field">
+      <label for="code">Code reçu</label>
+      <input class="input code-input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
+             pattern="[0-9 ]{6,7}" maxlength="7" required autofocus placeholder="••••••" aria-describedby="flash-error-1">
+    </div>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token('login_code') }}">
+    <button class="btn btn--block" type="submit">Se connecter</button>
+  </form>
+
+  <div class="card" style="background: var(--warning-soft); border: 0">
+    <p class="small" style="color: #6b3307">Rien reçu ? Regarde dans <strong>Courrier indésirable</strong> d’Outlook, puis
+      <a href="{{ path('app_login') }}">redemande un code</a>. Tu restes connecté 30 jours sur cet appareil.</p>
+  </div>
+{% endblock %}
