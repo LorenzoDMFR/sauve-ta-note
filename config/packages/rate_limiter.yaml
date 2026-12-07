@@ -1,0 +1,39 @@
+framework:
+    rate_limiter:
+        # Login codes requested from one IP address. Generous: a whole class shares the school's IP.
+        login_code_ip:
+            policy: sliding_window
+            limit: 300
+            interval: '1 hour'
+        # Codes for one address from one IP
+        login_code_email_ip:
+            policy: sliding_window
+            limit: 3
+            interval: '1 hour'
+        # Codes for one address, all IPs together (stops mail bombing a classmate)
+        login_code_email:
+            policy: sliding_window
+            limit: 8
+            interval: '1 hour'
+        # Every code of the day, below the mail provider quota (Gmail ~500/day)
+        login_code_global:
+            policy: fixed_window
+            limit: 400
+            interval: '1 day'
+        # Wrong codes (login_throttling): per address + IP, and per IP for the whole site
+        login_local:
+            policy: fixed_window
+            limit: 5
+            interval: '15 minutes'
+        login_global:
+            policy: fixed_window
+            limit: 300
+            interval: '15 minutes'
+
+when@test:
+    framework:
+        rate_limiter:
+            login_code_ip: { policy: sliding_window, limit: 10000, interval: '1 hour' }
+            login_code_email_ip: { policy: sliding_window, limit: 1000, interval: '1 hour' }
+            login_code_email: { policy: sliding_window, limit: 1000, interval: '1 hour' }
+            login_code_global: { policy: fixed_window, limit: 100000, interval: '1 day' }
