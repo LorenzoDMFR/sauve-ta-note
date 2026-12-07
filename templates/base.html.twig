@@ -17,7 +17,25 @@
     {% set route = app.request.attributes.get('_route') %}
     <header class="topbar">
       {{ ui.brand(path('app_dashboard')) }}
-      <a class="avatar avatar--dark" href="{{ path('app_profile') }}" aria-label="Mon profil">{{ app.user.initials }}</a>
+      {#- Class menu: only for people who can open several classes (admins). -#}
+      {%- set navClass = current_class() -%}
+      {%- set navClasses = available_classes() -%}
+      <span class="topbar__end">
+        {% if navClasses|length > 1 %}
+          <form class="class-switch" method="post" action="{{ path('app_class_select') }}">
+            <label class="visually-hidden" for="class-switch">Classe affichée</label>
+            <select class="select select--sm" id="class-switch" name="class" data-autosubmit>
+              {% for c in navClasses %}<option value="{{ c.id }}" {{ navClass and navClass.id == c.id ? 'selected' }}>{{ c.label }}{{ c.archived ? ' (archivée)' }}</option>{% endfor %}
+            </select>
+            <input type="hidden" name="back" value="{{ app.request.requestUri }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('class_select') }}">
+            <noscript><button class="btn btn--sm btn--secondary" type="submit">OK</button></noscript>
+          </form>
+        {% elseif navClass %}
+          <span class="class-chip" title="Ta classe">{{ navClass.name }}</span>
+        {% endif %}
+        <a class="avatar avatar--dark" href="{{ path('app_profile') }}" aria-label="Mon profil">{{ app.user.initials }}</a>
+      </span>
     </header>
     <nav class="tabbar" aria-label="Navigation principale">
       <a href="{{ path('app_dashboard') }}" {{ route == 'app_dashboard' ? 'aria-current="page"' }}>{{ ui.icon('home') }}Accueil</a>

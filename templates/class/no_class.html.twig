@@ -1,0 +1,10 @@
+{% extends 'base.html.twig' %}
+{% block title %}Aucune classe{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block body %}
+  <div class="page-head">
+    <h1>Ton compte n’est rattaché à aucune classe</h1>
+    <p class="muted">Ton adresse ne figure dans la liste d’aucune classe. Demande à l’admin de ta classe de l’ajouter : tu verras le planning dès ta prochaine connexion.</p>
+  </div>
+  <a class="btn btn--secondary" href="{{ logout_path() }}">Se déconnecter</a>
+{% endblock %}

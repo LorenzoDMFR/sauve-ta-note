@@ -6,6 +6,14 @@ import './styles/app.css';
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Menus that apply as soon as a choice is made: <select data-autosubmit>
+document.addEventListener('change', (event) => {
+  const field = event.target;
+  if (field instanceof HTMLSelectElement && field.hasAttribute('data-autosubmit')) {
+    field.form?.requestSubmit();
+  }
+});
+
 // Ask for confirmation before sensitive actions: <form data-confirm="Sure?">
 document.addEventListener('submit', (event) => {
   const form = event.target;

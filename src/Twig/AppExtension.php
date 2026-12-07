@@ -2,8 +2,10 @@
 
 namespace App\Twig;
 
+use App\Entity\SchoolClass;
 use App\Entity\User;
 use App\Repository\TutoringRequestRepository;
+use App\School\ClassContext;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Twig\Attribute\AsTwigFilter;
@@ -19,7 +21,22 @@ final class AppExtension
         private readonly Security $security,
         private readonly TutoringRequestRepository $requests,
         private readonly ClockInterface $clock,
+        private readonly ClassContext $classes,
     ) {
+    }
+
+    /** The class shown on the pages (see ClassContext). */
+    #[AsTwigFunction('current_class')]
+    public function currentClass(): ?SchoolClass
+    {
+        return $this->classes->current();
+    }
+
+    /** @return list<SchoolClass> classes the connected person can switch to */
+    #[AsTwigFunction('available_classes')]
+    public function availableClasses(): array
+    {
+        return $this->classes->available();
     }
 
     /** Number shown on the "Demandes" tab: requests waiting for my answer. */

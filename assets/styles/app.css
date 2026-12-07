@@ -460,6 +460,15 @@ button.chip svg { width: 16px; height: 16px; }
 .notion-hint .chip { min-height: 38px; font-size: 0.85rem; }
 .similar { gap: 8px; }
 
+/* Class shown in the top bar, and the class menu of admins */
+.topbar__end { display: inline-flex; align-items: center; gap: 10px; }
+.class-chip {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 16px;
+  background: var(--accent-soft); color: var(--accent-ink); font-size: 0.82rem; font-weight: 600; letter-spacing: 0.02em;
+}
+.class-switch { display: inline-flex; align-items: center; gap: 6px; }
+.select--sm { min-height: 36px; padding: 0 30px 0 10px; font-size: 0.85rem; max-width: 190px; }
+
 /* Booking: notions asked by the tutee */
 .booking-notions__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .tags--asked li { background: var(--coral-soft); color: var(--coral-ink); }
