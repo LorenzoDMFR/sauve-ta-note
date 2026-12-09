@@ -6,7 +6,9 @@ Site de tutorat entre étudiants, classe par classe (une classe = un groupe et u
 - rien ne passe d'une classe à l'autre : matières, notions, tuteurs, demandes et fiches restent dans la classe ;
 - un étudiant réserve un tuteur par matière en cochant les notions à travailler ;
 - après la séance, le tuteur remplit une fiche (présence, durée, notions vues, avant / après) ;
-- les admins suivent le tutorat : heures par tuteur et par élève, notions demandées et vues, fiches manquantes, statistiques.
+- les admins suivent le tutorat : heures par tuteur et par élève, notions demandées et vues, fiches manquantes, statistiques ;
+- les tuteurs téléchargent leur **attestation de tutorat** (PDF avec code de vérification) et les admins les **bilans de semestre** de leurs classes (PDF) ; les actions des admins sont gardées dans un **historique** ;
+- le site s'**installe sur le téléphone** comme une application (manifeste, icônes, page hors connexion).
 
 Symfony 7.4 LTS · PHP 8.4 · PostgreSQL 17 · Twig + un peu de JavaScript, sans framework front ni étape de compilation.
 
@@ -26,7 +28,9 @@ Prérequis : Docker. Tous les ports écoutent seulement sur `127.0.0.1`.
 ./dev clean     # supprime conteneurs et base locale
 ```
 
-Compte de démo : `lea.martin@isen-ouest.yncrea.fr` (admin). Le code de connexion s'affiche dans Mailpit.
+Comptes de démo (le code de connexion s'affiche dans Mailpit) : `lea.martin@isen-ouest.yncrea.fr` (admin école, élève de FISA3C), `nina.prigent@…` (admin de FISA3C), `camille.robert@…` (admin de FISA3A), `prof.durand@…` (admin des deux classes).
+
+Après une modification de `docker/php/Dockerfile` (par exemple l'extension GD pour les PDF), reconstruire l'image : `docker compose build php`.
 
 ---
 
