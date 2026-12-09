@@ -12,6 +12,9 @@ use App\Report\NotionCatalog;
 use App\Report\ReportException;
 use App\Report\ReportService;
 use App\Report\SessionCriteria;
+use App\Export\AttestationService;
+use App\Export\PdfRenderer;
+use App\Stats\FilterFactory;
 use App\Report\SimilarNotionsException;
 use App\Repository\NotionRepository;
 use App\Repository\SessionReportRepository;
@@ -45,6 +48,27 @@ final class ReportController extends AbstractController
             'givenSummary' => $followUp->summary(SessionCriteria::forPerson(tutor: $user)),
             'receivedSummary' => $followUp->summary(SessionCriteria::forPerson(tutee: $user)),
         ]);
+    }
+
+    /** The tutor's own certificate: ?period=year (default), s1, s2 or all. */
+    #[Route('/reports/attestation', name: 'app_report_attestation', methods: ['GET'])]
+    public function attestation(#[CurrentUser] User $user, Request $request, FilterFactory $filters, AttestationService $attestations, PdfRenderer $pdf): Response
+    {
+        $key = $request->query->get('period');
+        $period = $filters->period(in_array($key, ['year', 's1', 's2', 'all'], true) ? $key : 'year');
+
+        return $pdf->response('pdf/attestation.html.twig', $attestations->build($user, $period), self::attestationName($user, $period->label));
+    }
+
+    #[Route('/attestation/verify/{code}', name: 'app_attestation_verify', requirements: ['code' => '[A-Za-z0-9._-]{20,120}'], methods: ['GET'])]
+    public function verify(string $code, AttestationService $attestations): Response
+    {
+        return $this->render('attestation/verify.html.twig', ['result' => $attestations->verify($code), 'code' => $code]);
+    }
+
+    public static function attestationName(User $tutor, string $period): string
+    {
+        return sprintf('attestation-tutorat-%s-%s.pdf', $tutor->getFullName(), $period);
     }
 
     #[Route('/reports/{id}', name: 'app_report_show', requirements: ['id' => '\d+'], methods: ['GET'])]

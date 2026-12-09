@@ -41,6 +41,8 @@ security:
         - { path: ^/$, roles: PUBLIC_ACCESS }
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/(privacy|legal|terms), roles: PUBLIC_ACCESS }
+        # Anyone holding a certificate can check it.
+        - { path: ^/attestation/verify/, roles: PUBLIC_ACCESS }
         # School admins and class admins; each admin page then limits itself to the admin's classes.
         - { path: ^/admin, roles: ROLE_CLASS_ADMIN }
         - { path: ^/, roles: ROLE_USER }

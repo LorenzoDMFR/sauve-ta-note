@@ -1,0 +1,27 @@
+{% extends 'base.html.twig' %}
+{% block title %}Vérifier une attestation{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block body %}
+  <div class="page-head">
+    <p class="kicker">Sauve Ta Note</p>
+    <h1>Vérification d’une attestation de tutorat</h1>
+  </div>
+  {% if result %}
+    <section class="card verify verify--ok">
+      <strong class="verify__title">✓ Attestation authentique</strong>
+      <p>Elle a bien été générée par Sauve Ta Note le {{ result.generatedAt|format_datetime(pattern: 'd MMMM yyyy', locale: 'fr') }}, et ses chiffres n’ont pas été modifiés :</p>
+      <ul>
+        <li><strong>{{ result.tutor ? result.tutor.fullName : 'compte supprimé depuis' }}</strong></li>
+        <li>{{ result.minutes|duration }} de tutorat, {{ result.sessions }} séance{{ result.sessions > 1 ? 's' }}</li>
+        <li>du {{ result.from|format_datetime(pattern: 'd MMMM yyyy', locale: 'fr') }} au {{ result.to|format_datetime(pattern: 'd MMMM yyyy', locale: 'fr') }}</li>
+      </ul>
+      <p class="small muted">Compare ces informations avec celles du document qu’on t’a présenté.</p>
+    </section>
+  {% else %}
+    <section class="card verify verify--bad">
+      <strong class="verify__title">Code inconnu</strong>
+      <p>Ce code ne correspond à aucune attestation générée par Sauve Ta Note, ou il a été modifié. Vérifie qu’il est recopié en entier.</p>
+    </section>
+  {% endif %}
+  <p class="tiny muted">Sauve Ta Note est un projet étudiant indépendant, non affilié à l’ISEN. Une attestation récapitule les séances de tutorat dont la fiche a été remplie.</p>
+{% endblock %}
