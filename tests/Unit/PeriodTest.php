@@ -57,6 +57,22 @@ final class PeriodTest extends TestCase
         }
     }
 
+    public function testSemesters(): void
+    {
+        $s1 = Period::resolve('s1', null, null, $this->now(), self::TZ);
+        self::assertSame('Semestre 1 · 2026-2027', $s1->label);
+        self::assertSame('2026-08-31 22:00', $s1->from->format('Y-m-d H:i'), '1 September, Paris time');
+        self::assertSame('2027-01-31 23:00', $s1->to->format('Y-m-d H:i'), 'until 1 February (excluded)');
+        self::assertSame('2026-01-31 23:00', $s1->previous()->from->format('Y-m-d H:i'), 'compared with the 2nd semester of last year');
+
+        $s2 = Period::semester(2025, 2, self::TZ);
+        self::assertSame('Semestre 2 · 2025-2026', $s2->label);
+        self::assertSame('2026-01-31 23:00', $s2->from->format('Y-m-d H:i'));
+        self::assertSame('2026-08-31 22:00', $s2->to->format('Y-m-d H:i'));
+        self::assertSame(['period' => 's1'], $s1->query());
+        self::assertSame(2026, Period::schoolYearStart(new \DateTimeImmutable('2027-03-10')));
+    }
+
     public function testTrends(): void
     {
         self::assertSame(['label' => '+3', 'direction' => 'up', 'tone' => 'good'], Trend::compare(5, 2));

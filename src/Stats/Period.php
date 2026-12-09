@@ -9,7 +9,7 @@ namespace App\Stats;
  */
 final class Period
 {
-    public const PRESETS = ['30d' => '30 jours', 'year' => 'Année scolaire', 'all' => 'Tout'];
+    public const PRESETS = ['30d' => '30 jours', 's1' => 'Semestre 1', 's2' => 'Semestre 2', 'year' => 'Année scolaire', 'all' => 'Tout'];
     public const DEFAULT = 'year';
 
     private function __construct(
@@ -69,6 +69,7 @@ final class Period
                 previousLabel: 'aux 30 jours d’avant',
             ),
             'all' => new self('all', null, null, 'Depuis le début'),
+            's1', 's2' => self::semester(self::schoolYearStart($today), 's1' === $key ? 1 : 2, $timezone),
             default => self::schoolYear($now, $today, $utc),
         };
     }
@@ -100,6 +101,37 @@ final class Period
     public function contains(\DateTimeImmutable $date): bool
     {
         return (null === $this->from || $date >= $this->from) && (null === $this->to || $date < $this->to);
+    }
+
+    /** First calendar year of the school year of a day: 2026 for "2026-2027". */
+    public static function schoolYearStart(\DateTimeImmutable $day): int
+    {
+        return (int) $day->format('n') >= 9 ? (int) $day->format('Y') : (int) $day->format('Y') - 1;
+    }
+
+    /**
+     * A semester of a school year: 1 = September to January, 2 = February to August.
+     * Compared with the previous semester.
+     */
+    public static function semester(int $schoolYearStart, int $number, string $timezone): self
+    {
+        $tz = new \DateTimeZone($timezone);
+        $utc = new \DateTimeZone('UTC');
+        $bounds = static fn (int $year, int $n): array => 1 === $n
+            ? [new \DateTimeImmutable(sprintf('%d-09-01', $year), $tz), new \DateTimeImmutable(sprintf('%d-02-01', $year + 1), $tz)]
+            : [new \DateTimeImmutable(sprintf('%d-02-01', $year + 1), $tz), new \DateTimeImmutable(sprintf('%d-09-01', $year + 1), $tz)];
+        [$start, $end] = $bounds($schoolYearStart, $number);
+        [$prevStart, $prevEnd] = 1 === $number ? $bounds($schoolYearStart - 1, 2) : $bounds($schoolYearStart, 1);
+
+        return new self(
+            's'.$number,
+            $start->setTimezone($utc),
+            $end->setTimezone($utc),
+            sprintf('Semestre %d · %d-%d', $number, $schoolYearStart, $schoolYearStart + 1),
+            previousFrom: $prevStart->setTimezone($utc),
+            previousTo: $prevEnd->setTimezone($utc),
+            previousLabel: 'au semestre précédent',
+        );
     }
 
     /** The school year starts on 1 September; it is compared with the previous one up to the same day. */
