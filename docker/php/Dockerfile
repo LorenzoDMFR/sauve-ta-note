@@ -3,9 +3,10 @@
 # so "root" inside the container is the normal user outside.
 FROM php:8.4-cli-bookworm
 
+# gd: images in the PDF documents (Dompdf). Present on alwaysdata too.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git unzip libicu-dev libpq-dev libzip-dev \
- && docker-php-ext-install intl pdo_pgsql zip opcache \
+ && apt-get install -y --no-install-recommends git unzip libicu-dev libpq-dev libzip-dev libpng-dev \
+ && docker-php-ext-install intl pdo_pgsql zip opcache gd \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
