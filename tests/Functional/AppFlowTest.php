@@ -51,6 +51,24 @@ final class AppFlowTest extends WebTestCase
         }
     }
 
+    public function testTheSiteCanBeInstalledOnAPhone(): void
+    {
+        $this->client->request('GET', '/login');
+        self::assertSelectorExists('link[rel="manifest"][href="/manifest.webmanifest"]');
+        self::assertSelectorExists('link[rel="apple-touch-icon"]');
+
+        $public = dirname(__DIR__, 2).'/public';
+        $manifest = json_decode((string) file_get_contents($public.'/manifest.webmanifest'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('standalone', $manifest['display']);
+        self::assertSame('/dashboard', $manifest['start_url']);
+        foreach ($manifest['icons'] as $icon) {
+            self::assertFileExists($public.$icon['src']);
+        }
+        self::assertContains('maskable', array_column($manifest['icons'], 'purpose'));
+        self::assertFileExists($public.'/sw.js');
+        self::assertFileExists($public.'/offline.html');
+    }
+
     public function testPagesAreNotStoredByTheBrowser(): void
     {
         $this->client->request('GET', '/login');

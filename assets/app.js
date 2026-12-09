@@ -6,6 +6,48 @@ import './styles/app.css';
 
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Installable app: the service worker (offline page only, pages are never stored)…
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// …and the "install" cards: [data-install] stays hidden until the phone can install the site.
+const installCards = document.querySelectorAll('[data-install]');
+const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+const dismissed = () => { try { return localStorage.getItem('install-dismissed') === '1'; } catch { return false; } };
+let installPrompt = null;
+const showInstall = (mode) => {
+  for (const card of installCards) {
+    if (card.hasAttribute('data-install-dismissible') && dismissed()) continue;
+    card.hidden = false;
+    card.querySelectorAll('[data-install-android]').forEach((el) => { el.hidden = mode !== 'prompt'; });
+    card.querySelectorAll('[data-install-ios]').forEach((el) => { el.hidden = mode !== 'ios'; });
+  }
+};
+if (!standalone && installCards.length) {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    showInstall('prompt');
+  });
+  if (isIos) showInstall('ios');
+}
+document.addEventListener('click', async (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('[data-install-button]') && installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installCards.forEach((card) => { card.hidden = true; });
+  }
+  if (target?.closest('[data-install-dismiss]')) {
+    try { localStorage.setItem('install-dismissed', '1'); } catch { /* private mode */ }
+    target.closest('[data-install]').hidden = true;
+  }
+});
+window.addEventListener('appinstalled', () => installCards.forEach((card) => { card.hidden = true; }));
+
 // Menus that apply as soon as a choice is made: <select data-autosubmit>
 document.addEventListener('change', (event) => {
   const field = event.target;

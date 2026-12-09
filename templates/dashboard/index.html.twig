@@ -7,6 +7,8 @@
     <h1>Salut {{ app.user.firstName }}</h1>
   </div>
 
+  {{ ui.install_card(true) }}
+
   {% set reportsToFill = reports_to_fill_count() %}
   {% if reportsToFill > 0 %}
     <a class="card card--accent cover todo-card" href="{{ path('app_reports') }}">

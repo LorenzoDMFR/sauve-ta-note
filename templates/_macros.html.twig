@@ -56,3 +56,21 @@
 {% macro slot_when(slot, long = false) %}
   {{- slot.startAt|format_datetime(pattern: long ? 'EEEE d MMMM' : 'EEE d MMM', locale: 'fr') }} · {{ slot.startAt|date('G\\hi') }} – {{ slot.endAt|date('G\\hi') -}}
 {% endmacro %}
+
+{% macro install_card(dismissible = false) %}
+  {#- Shown by app.js only when the phone can install the site (hidden without JavaScript). -#}
+  <section class="card install-card" data-install {{ dismissible ? 'data-install-dismissible' }} hidden>
+    <div class="install-card__head">
+      <img src="/icons/icon-192.png" width="44" height="44" alt="">
+      <div class="stack" style="gap: 2px">
+        <strong>Installe Sauve Ta Note sur ton téléphone</strong>
+        <span class="small muted">Il s’ouvre comme une appli, depuis ton écran d’accueil.</span>
+      </div>
+    </div>
+    <p class="small" data-install-ios hidden>Sur iPhone : touche <strong>Partager</strong> en bas de Safari, puis <strong>Sur l’écran d’accueil</strong>.</p>
+    <div class="row">
+      <button class="btn btn--sm" type="button" data-install-button data-install-android hidden>Installer</button>
+      {% if dismissible %}<button class="btn btn--ghost btn--sm" type="button" data-install-dismiss>Plus tard</button>{% endif %}
+    </div>
+  </section>
+{%- endmacro %}

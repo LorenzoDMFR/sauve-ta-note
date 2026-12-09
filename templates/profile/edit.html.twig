@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% import '_macros.html.twig' as ui %}
 {% block title %}Profil{% endblock %}
 {% block page_class %}page--narrow{% endblock %}
 {% block body %}
@@ -60,6 +61,8 @@
     <input type="hidden" name="_csrf_token" value="{{ csrf_token('profile') }}">
     <button class="btn btn--block" type="submit">Enregistrer</button>
   </form>
+
+  {{ ui.install_card() }}
 
   <section class="stack" style="gap: 4px">
     {% if is_granted('ROLE_CLASS_ADMIN') %}

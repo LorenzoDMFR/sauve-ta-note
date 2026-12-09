@@ -460,6 +460,12 @@ button.chip svg { width: 16px; height: 16px; }
 .notion-hint .chip { min-height: 38px; font-size: 0.85rem; }
 .similar { gap: 8px; }
 
+/* "Install the app" card */
+.install-card { gap: 10px; }
+.install-card[hidden] { display: none; }
+.install-card__head { display: flex; align-items: center; gap: 12px; }
+.install-card__head img { border-radius: 11px; box-shadow: var(--shadow-sm); flex: none; }
+
 /* Class shown in the top bar, and the class menu of admins */
 .topbar__end { display: inline-flex; align-items: center; gap: 10px; }
 .class-chip {
