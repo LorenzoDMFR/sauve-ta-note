@@ -2,6 +2,7 @@
 
 namespace App\Command;
 
+use App\Audit\AdminLogger;
 use App\Auth\EmailPolicy;
 use App\Entity\User;
 use App\Repository\SchoolClassRepository;
@@ -26,6 +27,7 @@ final class PromoteAdminCommand
         private readonly SchoolClassRepository $classes,
         private readonly EmailPolicy $policy,
         private readonly EntityManagerInterface $em,
+        private readonly AdminLogger $history,
     ) {
     }
 
@@ -55,6 +57,7 @@ final class PromoteAdminCommand
         $user->setIsActive(true);
         null === $schoolClass ? $user->setIsAdmin(true) : $user->addAdministeredClass($schoolClass);
         $this->em->persist($user);
+        $this->history->record('admin.promoted', sprintf('%s nommé %s', $user->getFullName(), null === $schoolClass ? 'admin école' : 'admin de '.$schoolClass->getLabel()), $schoolClass);
         $this->em->flush();
 
         $io->success(sprintf('%s is now %s. Sign in on the site with this address.', $email, null === $schoolClass ? 'school admin' : 'admin of '.$schoolClass->getLabel()));

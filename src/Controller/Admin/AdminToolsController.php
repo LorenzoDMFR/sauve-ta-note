@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Audit\AdminLogger;
 use App\Auth\EmailPolicy;
 use App\Entity\AllowedEmail;
 use App\Entity\User;
@@ -37,6 +38,7 @@ final class AdminToolsController extends AbstractController
         SchoolClassRepository $classes,
         ClassContext $context,
         EntityManagerInterface $em,
+        AdminLogger $history,
     ): Response {
         $managed = array_values(array_filter($context->managed(), static fn ($c): bool => !$c->isArchived()));
         $current = $context->current();
@@ -71,6 +73,10 @@ final class AdminToolsController extends AbstractController
                 }
             }
             $em->flush();
+            $history->log('emails.imported', sprintf(
+                'Liste de %s : %d ajoutée(s), %d déplacée(s), %d déjà présente(s)',
+                $target->getName(), count($report['added']), count($report['moved']), count($report['already']),
+            ), $target, array_filter(['ajoutées' => $report['added'], 'déplacées' => $report['moved']]));
         }
 
         return $this->render('admin/import_emails.html.twig', [
@@ -82,7 +88,7 @@ final class AdminToolsController extends AbstractController
     }
 
     #[Route('/admin-tools/sync', name: 'app_admin_sync', methods: ['POST'])]
-    public function syncNow(#[CurrentUser] User $admin, Request $request, PlanningSynchronizer $synchronizer, SchoolClassRepository $classes): Response
+    public function syncNow(#[CurrentUser] User $admin, Request $request, PlanningSynchronizer $synchronizer, SchoolClassRepository $classes, AdminLogger $history): Response
     {
         $schoolClass = $classes->find($request->request->getInt('class'));
         if (null === $schoolClass || !$admin->isAdminOf($schoolClass)) {
@@ -90,6 +96,7 @@ final class AdminToolsController extends AbstractController
         }
         if ($this->isCsrfTokenValid('sync_now', (string) $request->request->get('_csrf_token'))) {
             $result = $synchronizer->sync($schoolClass);
+            $history->log('planning.synced', sprintf('Planning de %s relu à la main : %s', $schoolClass->getLabel(), $result->success ? $result->eventCount.' événements' : 'échec'), $schoolClass);
             $result->success
                 ? $this->addFlash('success', sprintf('Planning de %s relu : %d événements.', $schoolClass->getLabel(), $result->eventCount))
                 : $this->addFlash('danger', sprintf('Échec de la lecture du planning de %s : %s', $schoolClass->getLabel(), $result->error));

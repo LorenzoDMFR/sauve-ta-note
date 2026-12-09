@@ -2,6 +2,7 @@
 
 namespace App\Report;
 
+use App\Audit\AdminLogger;
 use App\Entity\Notion;
 use App\Entity\Subject;
 use App\Entity\User;
@@ -19,6 +20,7 @@ final class NotionCatalog
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly NotionRepository $notions,
+        private readonly AdminLogger $history,
     ) {
     }
 
@@ -67,8 +69,10 @@ final class NotionCatalog
         if (null !== $existing && $existing !== $notion) {
             throw new ReportException(sprintf('« %s » existe déjà. Pour regrouper les deux, utilise « Fusionner ».', $existing->getName()));
         }
+        $old = $notion->getName();
         $notion->rename($name);
         $this->em->flush();
+        $this->history->log('notion.renamed', sprintf('%s : « %s » → « %s »', $notion->getSubject()->getName(), $old, $notion->getName()), $notion->getSubject()->getSchoolClass(), actor: $user);
     }
 
     /**
@@ -85,7 +89,7 @@ final class NotionCatalog
             throw new ReportException('On ne peut fusionner que deux notions de la même matière.');
         }
 
-        $this->em->wrapInTransaction(function () use ($from, $into): void {
+        $this->em->wrapInTransaction(function () use ($from, $into, $user): void {
             $db = $this->em->getConnection();
             $params = ['from' => $from->getId(), 'into' => $into->getId()];
             // A report (or request) that had both keeps a single link.
@@ -98,6 +102,7 @@ final class NotionCatalog
                 );
                 $db->executeStatement("DELETE FROM $table WHERE notion_id = :from", ['from' => $from->getId()]);
             }
+            $this->history->record('notion.merged', sprintf('%s : « %s » fusionnée dans « %s »', $from->getSubject()->getName(), $from->getName(), $into->getName()), $from->getSubject()->getSchoolClass(), actor: $user);
             $this->em->remove($from);
             $this->em->flush();
         });
@@ -107,12 +112,15 @@ final class NotionCatalog
     public function remove(User $user, Notion $notion): bool
     {
         $this->assertCanManage($user, $notion->getSubject());
+        $label = sprintf('%s : « %s »', $notion->getSubject()->getName(), $notion->getName());
         if ($this->notions->countUsage($notion) > 0) {
             $notion->setArchived(true);
             $this->em->flush();
+            $this->history->log('notion.archived', $label, $notion->getSubject()->getSchoolClass(), actor: $user);
 
             return false;
         }
+        $this->history->record('notion.deleted', $label, $notion->getSubject()->getSchoolClass(), actor: $user);
         $this->em->remove($notion);
         $this->em->flush();
 
@@ -124,6 +132,7 @@ final class NotionCatalog
         $this->assertCanManage($user, $notion->getSubject());
         $notion->setArchived(false);
         $this->em->flush();
+        $this->history->log('notion.restored', sprintf('%s : « %s »', $notion->getSubject()->getName(), $notion->getName()), $notion->getSubject()->getSchoolClass(), actor: $user);
     }
 
     /**

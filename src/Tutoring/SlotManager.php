@@ -2,6 +2,7 @@
 
 namespace App\Tutoring;
 
+use App\Audit\AdminLogger;
 use App\Entity\SchoolClass;
 use App\Entity\TutoringSlot;
 use App\Entity\User;
@@ -21,6 +22,7 @@ final class SlotManager
         private readonly TutoringRequestRepository $requests,
         private readonly AppMailer $mailer,
         private readonly ClockInterface $clock,
+        private readonly AdminLogger $history,
     ) {
     }
 
@@ -60,6 +62,7 @@ final class SlotManager
             }
             throw $e;
         }
+        $this->history->log('slot.created', sprintf('Créneau du %s%s', $this->history->slotLabel($slot), $slot->getRoom() ? ', '.$slot->getRoom() : ''), $schoolClass, actor: $admin);
 
         return $slot;
     }
@@ -70,6 +73,9 @@ final class SlotManager
         $oldRoom = $slot->getRoom();
         $slot->setRoom($room);
         $this->em->flush();
+        if ($oldRoom !== $slot->getRoom()) {
+            $this->history->log('slot.room_changed', sprintf('Créneau du %s : %s → %s', $this->history->slotLabel($slot), $oldRoom ?? 'sans salle', $slot->getRoom() ?? 'sans salle'), $slot->getSchoolClass(), actor: $admin);
+        }
 
         if ($oldRoom === $slot->getRoom() || $slot->isCancelled() || $slot->hasStarted($this->clock->now())) {
             return;
@@ -101,6 +107,7 @@ final class SlotManager
             return $affected;
         });
 
+        $this->history->log('slot.cancelled', sprintf('Créneau du %s supprimé, %d demande%s annulée%s', $this->history->slotLabel($slot), count($cancelled), count($cancelled) > 1 ? 's' : '', count($cancelled) > 1 ? 's' : ''), $slot->getSchoolClass(), actor: $admin);
         foreach ($cancelled as $request) {
             $this->mailer->slotCancelled($request);
         }
@@ -113,6 +120,7 @@ final class SlotManager
         $this->assertAdmin($admin, $slot->getSchoolClass());
         $slot->acknowledgeConflict();
         $this->em->flush();
+        $this->history->log('slot.kept', sprintf('Créneau du %s gardé malgré « %s »', $this->history->slotLabel($slot), $slot->getConflictNote()), $slot->getSchoolClass(), actor: $admin);
     }
 
     private function assertAdmin(User $user, SchoolClass $schoolClass): void

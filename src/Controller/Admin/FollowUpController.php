@@ -2,6 +2,7 @@
 
 namespace App\Controller\Admin;
 
+use App\Audit\AdminLogger;
 use App\Entity\SchoolClass;
 use App\Entity\TutoringRequest;
 use App\Entity\User;
@@ -155,7 +156,7 @@ final class FollowUpController extends AbstractController
      * Optional: ?person=ID (as tutor or tutee) and ?state=missing|absent|filled.
      */
     #[AdminRoute('/export', name: 'export')]
-    public function export(Request $request, string $appTimezone, UserRepository $users): Response
+    public function export(Request $request, string $appTimezone, UserRepository $users, AdminLogger $history): Response
     {
         $person = $request->query->getInt('person') > 0 ? $users->find($request->query->getInt('person')) : null;
         $filter = $this->filters->fromRequest($request, withSubject: null === $person);
@@ -174,6 +175,12 @@ final class FollowUpController extends AbstractController
         if (isset(self::STATES[$state])) {
             $rows = array_filter($rows, static fn (array $r): bool => $r['state'] === $state);
         }
+
+        $history->log('export.sessions', sprintf(
+            'Export CSV de %d séance%s · %s%s',
+            count($rows), count($rows) > 1 ? 's' : '', $filter->period->label,
+            null !== $person ? ' · '.$person->getFullName() : (null !== $filter->schoolClass ? ' · '.$filter->schoolClass->getName() : ''),
+        ), $filter->schoolClass ?? $person?->getSchoolClass());
 
         $tz = new \DateTimeZone($appTimezone);
         $states = ['filled' => 'Remplie', 'absent' => 'Élève absent', 'missing' => 'Fiche manquante'];
