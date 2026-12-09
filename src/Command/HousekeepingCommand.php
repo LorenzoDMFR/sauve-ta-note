@@ -3,6 +3,7 @@
 namespace App\Command;
 
 use App\Report\ReportService;
+use App\Repository\AdminLogRepository;
 use App\Repository\LoginCodeRepository;
 use App\Repository\TutoringRequestRepository;
 use App\Tutoring\RequestService;
@@ -20,6 +21,7 @@ final class HousekeepingCommand
         private readonly ReportService $reports,
         private readonly LoginCodeRepository $codes,
         private readonly TutoringRequestRepository $requestRepository,
+        private readonly AdminLogRepository $history,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -33,8 +35,9 @@ final class HousekeepingCommand
         $codes = $this->codes->purgeCreatedBefore($now->modify('-1 day'));
         // Privacy: requests (and their reports) are kept one year after the session.
         $old = $this->requestRepository->purgeOlderThan($now->modify('-1 year'));
+        $logs = $this->history->purgeOlderThan($now->modify('-1 year'));
 
-        $io->writeln(sprintf('expired=%d done=%d report_reminders=%d purged_codes=%d purged_requests=%d', $expired, $done, $reminders, $codes, $old));
+        $io->writeln(sprintf('expired=%d done=%d report_reminders=%d purged_codes=%d purged_requests=%d purged_admin_logs=%d', $expired, $done, $reminders, $codes, $old, $logs));
 
         return Command::SUCCESS;
     }

@@ -144,6 +144,7 @@ final class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(UserCrudController::class, 'Étudiants et admins', 'fa fa-users');
         yield MenuItem::linkTo(AllowedEmailCrudController::class, 'Listes des classes', 'fa fa-envelope');
         yield MenuItem::linkToRoute('Importer une liste d’adresses', 'fa fa-file-import', 'app_admin_import_emails');
+        yield MenuItem::linkTo(AdminLogCrudController::class, 'Historique des admins', 'fa fa-clock-rotate-left');
         yield MenuItem::section('Planning importé');
         yield MenuItem::linkTo(CalendarEventCrudController::class, 'Événements du flux', 'fa fa-list');
         yield MenuItem::section();
