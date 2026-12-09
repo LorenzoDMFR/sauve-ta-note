@@ -103,6 +103,27 @@ final class AdminHistoryTest extends WebTestCase
         self::assertSame(['before' => null, 'after' => 'nouvelle adresse secrète'], $log->getDetails()['flux ICS']);
     }
 
+    public function testClassAdminsDownloadTheReviewsOfTheirClasses(): void
+    {
+        $nina = $this->user('nina.prigent', $this->fisa3c, [$this->fisa3c]);
+        $this->client->loginUser($nina);
+
+        $this->client->request('GET', '/admin/reviews');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('body', 'FISA3C 2026-2027');
+        self::assertSelectorTextNotContains('body', 'FISA3A 2026-2027');
+
+        $this->client->request('GET', '/admin/reviews/'.$this->fisa3c->getId().'/s1');
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/pdf');
+        self::assertStringStartsWith('%PDF-', (string) $this->client->getResponse()->getContent());
+        self::assertStringContainsString('bilan-tutorat-FISA3C-2026-2027-S1.pdf', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
+        self::assertNotNull($this->em->getRepository(AdminLog::class)->findOneBy(['action' => 'export.review']));
+
+        $this->client->request('GET', '/admin/reviews/'.$this->fisa3a->getId().'/s1');
+        self::assertResponseStatusCodeSame(404, 'not her class');
+    }
+
     /** @param list<SchoolClass> $adminOf */
     private function user(string $local, SchoolClass $class, array $adminOf = []): User
     {
