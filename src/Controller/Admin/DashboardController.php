@@ -133,6 +133,7 @@ final class DashboardController extends AbstractDashboardController
         yield MenuItem::linkToDashboard('Tableau de bord', 'fa fa-gauge');
         yield MenuItem::linkTo(FollowUpController::class, 'Suivi du tutorat', 'fa fa-clipboard-check')->setAction('index');
         yield MenuItem::linkTo(StatsController::class, 'Statistiques', 'fa fa-chart-column')->setAction('index');
+        yield MenuItem::linkTo(ReviewController::class, 'Bilans (PDF)', 'fa fa-file-pdf')->setAction('index');
         yield MenuItem::linkToRoute('Créer des créneaux (planning)', 'fa fa-calendar-plus', 'app_planning', ['admin' => 1]);
         yield MenuItem::section('Tutorat');
         yield MenuItem::linkTo(TutoringSlotCrudController::class, 'Créneaux', 'fa fa-clock');

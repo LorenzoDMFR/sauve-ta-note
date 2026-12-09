@@ -1,0 +1,35 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block page_title %}Bilans{% endblock %}
+{% block content_title %}Bilans par classe et par semestre{% endblock %}
+
+{% block main %}
+<div class="st-page">
+  <section class="st-card">
+    <div class="st-card__head"><h2>Bilans à télécharger</h2></div>
+    <p class="sub">Un PDF par classe et par semestre (semestre 1 : septembre à janvier, semestre 2 : février à août), à présenter à l’école : activité, matières, tuteurs, notions et points d’attention. Les élèves aidés y sont comptés, jamais nommés.</p>
+    {% if lines is empty %}
+      <p class="st-empty">Aucune classe à suivre pour l’instant.</p>
+    {% else %}
+      <div class="st-scroll">
+        <table class="table st-table">
+          <thead><tr><th>Classe</th><th>Semestre</th><th class="num">Séances</th><th class="num">Heures</th><th class="num">Élèves aidés</th><th class="num">Fiches</th><th></th></tr></thead>
+          <tbody>
+          {% for line in lines %}
+            {% set f = line.figures %}
+            <tr>
+              <td><strong>{{ line.class.label }}</strong>{% if line.class.archived %} <span class="st-muted small">archivée</span>{% endif %}</td>
+              <td>{{ line.period.label|split(' · ')|first }}<br><small class="st-muted">{{ line.period.from|format_datetime(pattern: 'd MMM yyyy', locale: 'fr') }} – {{ line.period.to|date_modify('-1 day')|format_datetime(pattern: 'd MMM yyyy', locale: 'fr') }}</small></td>
+              <td class="num">{{ f.sessions }}</td>
+              <td class="num">{{ f.tutorMinutes|duration }}</td>
+              <td class="num">{{ f.tutees }}</td>
+              <td class="num">{{ f.fillRate is null ? '—' : f.fillRate ~ ' %' }}</td>
+              <td class="text-end"><a class="st-btn st-btn--sm st-btn--primary" href="{{ path('admin_reviews_pdf', {id: line.class.id, semester: line.semester}) }}"><i class="fa fa-file-pdf"></i> Bilan PDF</a></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

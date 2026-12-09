@@ -1,0 +1,147 @@
+{#- Semester review of a class (PDF). Tutees are counted, never named. -#}
+{%- set fmt = 'd MMMM yyyy' -%}
+{%- macro trend(t) -%}
+  {%- if t -%}<span style="font-size: 7.6pt; color: {{ t.tone == 'good' ? '#17603c' : (t.tone == 'bad' ? '#a3312a' : '#4a505b') }}">{{ t.direction == 'up' ? '▲' : (t.direction == 'down' ? '▼' : '') }} {{ t.label }}</span>{%- endif -%}
+{%- endmacro -%}
+{%- import _self as r -%}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Bilan du tutorat · {{ schoolClass.label }} · {{ period.label }}</title>
+  {% include 'pdf/_styles.html.twig' %}
+</head>
+<body>
+  <div class="header">
+    <table><tr>
+      <td style="width: 13mm"><img src="{{ logo }}" width="34" height="34" alt=""></td>
+      <td><div class="brand">Sauve Ta <span>Note</span></div><div class="brand-sub">Tutorat entre étudiants</div></td>
+      <td class="ref">Bilan {{ schoolClass.name }} · {{ period.label }}<br>Édité le {{ generatedAt|format_datetime(pattern: fmt, locale: 'fr') }}</td>
+    </tr></table>
+  </div>
+  <div class="footer">
+    <table><tr>
+      <td>Sauve Ta Note, plateforme étudiante indépendante, non affiliée à l’ISEN. Chiffres issus des séances et des fiches remplies par les tuteurs ;
+        les élèves aidés sont comptés, jamais nommés.</td>
+      <td style="width: 18mm"></td>
+    </tr></table>
+  </div>
+
+  <div class="kicker">Bilan de semestre</div>
+  <h1>{{ schoolClass.label }}</h1>
+  <p class="muted" style="margin: 0">{{ period.label|split(' · ')|first }} · du {{ from|format_datetime(pattern: fmt, locale: 'fr') }} au {{ to|format_datetime(pattern: fmt, locale: 'fr') }}</p>
+  <div class="rule"></div>
+
+  {% set s = summary %}
+  <table class="tiles"><tr>
+    <td><div class="tile accent"><div class="value">{{ s.tutorMinutes|duration }}</div><div class="label">de tutorat donné</div>{{ r.trend(trends.minutes) }}</div></td>
+    <td><div class="tile"><div class="value">{{ s.sessions }}</div><div class="label">séances d’élève</div>{{ r.trend(trends.sessions) }}</div></td>
+    <td><div class="tile"><div class="value">{{ s.tutees }}</div><div class="label">élèves aidés, par {{ s.tutors }} tuteur{{ s.tutors > 1 ? 's' }}</div>{{ r.trend(trends.tutees) }}</div></td>
+  </tr></table>
+  <table class="tiles" style="margin-top: 2mm"><tr>
+    <td><div class="tile"><div class="value">{{ s.fillRate is null ? '—' : s.fillRate ~ ' %' }}</div><div class="label">fiches remplies ({{ s.missing }} manquante{{ s.missing > 1 ? 's' }})</div>{{ r.trend(trends.fillRate) }}</div></td>
+    <td><div class="tile"><div class="value">{{ requests.requests }}</div><div class="label">demandes, {{ requests.acceptanceRate is null ? '—' : requests.acceptanceRate ~ ' %' }} acceptées</div></div></td>
+    <td><div class="tile"><div class="value">{{ s.absent }}</div><div class="label">absence{{ s.absent > 1 ? 's' }} à une séance réservée</div></div></td>
+  </tr></table>
+  {% if trends.minutes %}<p class="small muted" style="margin: 1.5mm 0 0">▲ ▼ : par rapport au semestre précédent.</p>{% endif %}
+
+  <h2>Activité par semaine</h2>
+  {% set h = 26 %}
+  <table style="table-layout: fixed">
+    <tr style="height: {{ h + 4 }}mm">
+      {% for w in weeks %}
+        <td style="vertical-align: bottom; padding: 0 0.6mm; height: {{ h + 4 }}mm">
+          {% if w.minutes > 0 %}<div style="height: {{ (w.minutes / maxWeekMinutes * h)|round(1) }}mm; background: #2747c9; border-radius: 2pt 2pt 0 0"></div>{% endif %}
+        </td>
+      {% endfor %}
+    </tr>
+    <tr>
+      {% for w in weeks %}
+        <td style="border-top: 0.8pt solid #c9c6bc; font-size: 6.2pt; color: #5a606b; text-align: center; padding-top: 1mm">{{ loop.index0 % 4 == 0 ? w.week|date('d/m') }}</td>
+      {% endfor %}
+    </tr>
+  </table>
+  <p class="small muted" style="margin: 1mm 0 0">Heures de tutorat données chaque semaine (un créneau à plusieurs élèves compte une fois). Semaine la plus chargée : {{ maxWeekMinutes > 1 ? maxWeekMinutes|duration|replace({' ': ' '}) : '—' }}.</p>
+
+  <h2>Par matière</h2>
+  {% if subjects is empty %}
+    <p class="note">Aucune demande ni tuteur sur ce semestre.</p>
+  {% else %}
+    <table class="data">
+      <thead><tr><th>Matière</th><th class="num">Demandes</th><th class="num">Séances</th><th class="num">Élèves</th><th class="num">Tuteurs</th><th style="width: 24%"></th><th class="num">Heures</th></tr></thead>
+      <tbody>
+      {% for sub in subjects %}
+        <tr>
+          <td>{{ sub.subject }}{% if sub.unmet > 0 %}<br><span class="small warn">{{ sub.unmet }} demande{{ sub.unmet > 1 ? 's' }} sans tuteur</span>{% endif %}</td>
+          <td class="num">{{ sub.requests }}</td>
+          <td class="num">{{ sub.sessions }}</td>
+          <td class="num">{{ sub.tutees }}</td>
+          <td class="num {{ sub.tutors == 0 ? 'warn' }}">{{ sub.tutors }}</td>
+          <td style="vertical-align: middle"><div class="track"><div class="bar" style="width: {{ (sub.minutes / maxSubjectMinutes * 100)|round }}%"></div></div></td>
+          <td class="num">{{ sub.minutes|duration }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <div class="page-break"></div>
+  <h2 style="margin-top: 0">Tuteurs</h2>
+  {% if tutors is empty %}
+    <p class="note">Aucune séance donnée sur ce semestre.</p>
+  {% else %}
+    <table class="data">
+      <thead><tr><th style="width: 24%">Tuteur</th><th>Matières</th><th class="num">Séances</th><th class="num">Élèves</th><th style="width: 18%"></th><th class="num">Heures</th><th class="num">Fiches</th></tr></thead>
+      <tbody>
+      {% for t in tutors %}
+        <tr>
+          <td style="white-space: nowrap">{{ t.user.fullName }}</td>
+          <td class="small">{{ t.subjects|join(', ') }}</td>
+          <td class="num">{{ t.sessions }}</td>
+          <td class="num">{{ t.tutees }}</td>
+          <td style="vertical-align: middle"><div class="track"><div class="bar" style="width: {{ (t.minutes / maxTutorMinutes * 100)|round }}%"></div></div></td>
+          <td class="num">{{ t.minutes|duration }}</td>
+          <td class="num {{ t.missing > 0 ? 'warn' }}">{{ t.fillRate }} %</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <h2>Notions demandées et travaillées</h2>
+  {% if notions is empty %}
+    <p class="note">Aucune notion notée sur ce semestre.</p>
+  {% else %}
+    <table>
+      {% for pair in notions|batch(2) %}
+        <tr>
+          {% for block in pair %}
+            <td style="width: 50%; vertical-align: top; padding: 0 {{ loop.first ? '4mm' : '0' }} 4mm 0">
+              <strong>{{ block.subject }}</strong> <span class="small muted">· {{ block.reports }} fiche{{ block.reports > 1 ? 's' }}</span>
+              <table class="data" style="margin-top: 1mm">
+                <thead><tr><th>Notion</th><th class="num">Demandée</th><th class="num">Vue</th></tr></thead>
+                <tbody>
+                {% for n in block.notions|slice(0, 6) %}
+                  <tr><td>{{ n.name }}</td><td class="num">{{ n.asked }}</td><td class="num">{{ n.count }}</td></tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </td>
+          {% endfor %}
+          {% if pair|length == 1 %}<td></td>{% endif %}
+        </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+
+  <h2>Points d’attention</h2>
+  <table class="data">
+    <tbody>
+      <tr><td>Fiches de séance en retard (rappels déjà envoyés)</td><td class="num {{ lateReports > 0 ? 'warn' }}">{{ lateReports }}</td></tr>
+      <tr><td>Élèves absents au moins deux fois</td><td class="num {{ repeatedAbsences > 0 ? 'warn' }}">{{ repeatedAbsences }}</td></tr>
+      <tr><td>Demandes restées sans tuteur (refusées ou expirées)</td><td class="num {{ requests.unmet > 0 ? 'warn' }}">{{ requests.unmet }}</td></tr>
+      <tr><td>Matières sans tuteur disponible aujourd’hui</td><td class="num {{ withoutTutor is not empty ? 'warn' }}">{{ withoutTutor is empty ? 'aucune' : withoutTutor|join(', ') }}</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>
