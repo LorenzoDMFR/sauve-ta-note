@@ -133,6 +133,41 @@ final class ReportFlowTest extends WebTestCase
         self::assertResponseStatusCodeSame(404);
     }
 
+    public function testTheTutorDownloadsTheirCertificateAndAnyoneCanCheckIt(): void
+    {
+        $notion = $this->em->getRepository(Notion::class)->findOneBy(['name' => 'Pointeurs']);
+        $report = new SessionReport($this->session, new \DateTimeImmutable());
+        $report->fill(false, 60, [$notion], null, null);
+        $this->em->persist($report);
+        $this->em->flush();
+
+        $this->client->loginUser($this->lea);
+        $this->client->request('GET', '/reports?tab=given');
+        self::assertSelectorTextContains('.attestation-card', 'Mon attestation de tutorat');
+        $this->client->request('GET', '/reports/attestation?period=year');
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('Content-Type', 'application/pdf');
+        self::assertStringStartsWith('%PDF-', (string) $this->client->getResponse()->getContent());
+        self::assertStringContainsString('attestation-tutorat-Lea-Martin', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
+
+        // The verification page is public.
+        $code = self::getContainer()->get(\App\Export\AttestationService::class)->build($this->lea, self::getContainer()->get(\App\Stats\FilterFactory::class)->period('year'))['code'];
+        $this->client->request('GET', '/logout');
+        $this->client->getCookieJar()->clear();
+        $this->client->request('GET', '/attestation/verify/'.$code);
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.verify', 'Attestation authentique');
+        self::assertSelectorTextContains('.verify', 'Lea Martin');
+        $this->client->request('GET', '/attestation/verify/'.str_replace('.60.', '.90.', $code));
+        self::assertSelectorTextContains('.verify', 'Code inconnu');
+
+        // An admin can download it too, and it goes into the history.
+        $this->client->loginUser($this->makeUser('admin.prof', admin: true));
+        $this->client->request('GET', '/admin/follow-up/person/'.$this->lea->getId().'/attestation?period=all');
+        self::assertResponseHeaderSame('Content-Type', 'application/pdf');
+        self::assertNotNull($this->em->getRepository(\App\Entity\AdminLog::class)->findOneBy(['action' => 'export.attestation']));
+    }
+
     public function testAdminsFollowEveryTutorAndTutee(): void
     {
         $this->client->loginUser($this->makeUser('admin.prof', admin: true));
