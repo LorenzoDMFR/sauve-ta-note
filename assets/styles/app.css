@@ -460,6 +460,19 @@ button.chip svg { width: 16px; height: 16px; }
 .notion-hint .chip { min-height: 38px; font-size: 0.85rem; }
 .similar { gap: 8px; }
 
+/* Certificate download card */
+.attestation-card { gap: 12px; }
+.attestation-card__icon { width: 40px; height: 40px; border-radius: 11px; background: var(--accent-soft); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.attestation-card__icon svg { width: 20px; height: 20px; }
+
+/* Certificate check page */
+.verify ul { margin: 0; padding-left: 18px; }
+.verify--ok { border: 1.5px solid var(--success); background: var(--success-soft); }
+.verify--bad { border: 1.5px solid var(--danger); background: var(--danger-soft); }
+.verify__title { font-family: var(--font-display); font-size: 1.15rem; }
+.verify--ok .verify__title { color: var(--success); }
+.verify--bad .verify__title { color: var(--danger); }
+
 /* "Install the app" card */
 .install-card { gap: 10px; }
 .install-card[hidden] { display: none; }

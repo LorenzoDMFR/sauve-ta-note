@@ -23,7 +23,10 @@
       {% endif %}
     </div>
     <span class="st-spacer"></span>
-    <a class="st-btn" href="{{ path('admin_follow_up_export', filter.query|merge({person: person.id})) }}"><i class="fa fa-file-csv"></i> Ses séances (CSV)</a>
+    <span class="d-flex flex-wrap gap-2">
+      {% if person.tutor or tutor.rows is not empty %}<a class="st-btn st-btn--primary" href="{{ path('admin_follow_up_attestation', {id: person.id}|merge(filter.period.query)) }}"><i class="fa fa-file-pdf"></i> Attestation (PDF)</a>{% endif %}
+      <a class="st-btn" href="{{ path('admin_follow_up_export', filter.query|merge({person: person.id})) }}"><i class="fa fa-file-csv"></i> Ses séances (CSV)</a>
+    </span>
   </section>
 
   {% include 'admin/_filters.html.twig' with {route: 'admin_follow_up_person', params: {id: person.id}, filter: filter, subjects: null, withClass: false} %}

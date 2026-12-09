@@ -3,6 +3,8 @@
 namespace App\Controller\Admin;
 
 use App\Audit\AdminLogger;
+use App\Export\AttestationService;
+use App\Export\PdfRenderer;
 use App\Entity\SchoolClass;
 use App\Entity\TutoringRequest;
 use App\Entity\User;
@@ -131,6 +133,18 @@ final class FollowUpController extends AbstractController
                 'tutors' => self::people($tuteeRows, true),
             ],
         ]);
+    }
+
+    /** Certificate of a tutor for the period of the page. */
+    #[AdminRoute('/person/{id}/attestation', name: 'attestation', options: ['requirements' => ['id' => '\d+']])]
+    public function attestation(User $person, Request $request, AttestationService $attestations, PdfRenderer $pdf, AdminLogger $history): Response
+    {
+        $filter = $this->filters->fromRequest($request, withSubject: false);
+        $this->assertCanFollow($person, $filter);
+        $data = $attestations->build($person, $filter->period);
+        $history->log('export.attestation', sprintf('Attestation de %s · %s · %s', $person->getFullName(), $filter->period->label, AppExtension::duration($data['minutes'])), $person->getSchoolClass());
+
+        return $pdf->response('pdf/attestation.html.twig', $data, \App\Controller\ReportController::attestationName($person, $filter->period->label));
     }
 
     #[AdminRoute('/session/{id}', name: 'session', options: ['requirements' => ['id' => '\d+']])]

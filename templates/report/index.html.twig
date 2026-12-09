@@ -52,6 +52,28 @@
     <a href="{{ path('app_reports', {tab: 'received'}) }}" {{ tab == 'received' ? 'aria-current="page"' }}>Reçues{{ received|length ? ' · ' ~ received|length }}</a>
   </nav>
 
+  {% if tab == 'given' and given is not empty %}
+    <form class="card attestation-card" method="get" action="{{ path('app_report_attestation') }}">
+      <div class="row" style="align-items: flex-start">
+        <span class="attestation-card__icon" aria-hidden="true">{{ ui.icon('clipboard') }}</span>
+        <div class="stack" style="gap: 2px">
+          <strong>Mon attestation de tutorat</strong>
+          <span class="small muted">Un PDF qui récapitule tes heures, tes matières et tes séances, avec un code de vérification. Pour un CV ou une demande de bonus.</span>
+        </div>
+      </div>
+      <div class="row">
+        <label class="visually-hidden" for="attestation-period">Période</label>
+        <select class="select grow" id="attestation-period" name="period">
+          <option value="year">Cette année scolaire</option>
+          <option value="s1">Semestre 1</option>
+          <option value="s2">Semestre 2</option>
+          <option value="all">Depuis le début</option>
+        </select>
+        <button class="btn" type="submit">Télécharger</button>
+      </div>
+    </form>
+  {% endif %}
+
   <div class="list">
     {% for row in tab == 'given' ? given : received %}
       {% include 'report/_card.html.twig' with {row: row, side: tab} %}
